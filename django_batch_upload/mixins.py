@@ -53,7 +53,9 @@ class ChunkedUploadMixin:
         start_serializer.is_valid(raise_exception=True)
         field = start_serializer.validated_data["field"]
         filename = start_serializer.validated_data["filename"]
-        check_upload_field(self.get_serializer(), field)
+        serializer = self.get_serializer()
+        check_upload_field(serializer, field)
+        check_filename_length(filename, serializer.fields[field].max_length)
 
         temp_id = temp_storage.create_temp_file()
         upload_id = create_upload_id(temp_id, field, filename, request.user)
@@ -165,6 +167,13 @@ def copy_data_with_file(request_data, field_name, assembled_file):
     data = copy.copy(request_data)
     data[field_name] = assembled_file
     return data
+
+
+def check_filename_length(filename, max_length):
+    if max_length is not None and len(filename) > max_length:
+        raise serializers.ValidationError(
+            {"filename": [f"The filename must have at most {max_length} characters."]}
+        )
 
 
 def check_upload_field(serializer, field_name):
