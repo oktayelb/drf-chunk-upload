@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Changed: chunks no longer count towards the throttles of the viewset. Use `chunk_throttle_classes` to limit them.
 - Fixed: simultaneous complete requests could create duplicate objects when the storage closes the file while saving.
 - Fixed: filenames too long for the filesystem are now refused at start. The limit is 240 bytes.
 

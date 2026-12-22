@@ -1,4 +1,5 @@
 from rest_framework.permissions import AllowAny, DjangoModelPermissions, IsAdminUser
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.viewsets import ModelViewSet
 
 from django_batch_upload import ChunkedUploadMixin
@@ -47,6 +48,26 @@ class OwnedDocumentViewSet(ChunkedUploadMixin, ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
+
+
+class TwoRequestsThrottle(AnonRateThrottle):
+    scope = "requests"
+    rate = "2/day"
+
+
+class ThreeChunksThrottle(AnonRateThrottle):
+    scope = "chunks"
+    rate = "3/day"
+
+
+class ThrottledViewSet(ChunkedUploadMixin, ModelViewSet):
+    queryset = Document.objects.all()
+    serializer_class = DocumentSerializer
+    throttle_classes = [TwoRequestsThrottle]
+
+
+class ThrottledChunksViewSet(ThrottledViewSet):
+    chunk_throttle_classes = [ThreeChunksThrottle]
 
 
 class UnlimitedFilenameViewSet(ChunkedUploadMixin, ModelViewSet):

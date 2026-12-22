@@ -94,12 +94,22 @@ To resume after a pause, keep the `upload_id`. Send an empty chunk with `Content
 
 In production, use a private folder. If you run several servers, they must share it.
 
+### Throttling
+
+Chunks do not count towards the throttles of your viewset. Starting and completing do. To limit chunks separately, set `chunk_throttle_classes`:
+
+```python
+class DocumentViewSet(ChunkedUploadMixin, ModelViewSet):
+    chunk_throttle_classes = [ChunkRateThrottle]
+```
+
+Give that throttle its own `scope`, so chunks are counted separately.
+
 ## Limits
 
 - The server does not know the full file size. Check that the final `offset` equals the file size before completing.
 - There is no maximum upload size.
 - If the response to step 3 is lost, the object may already exist. Sending step 3 again then returns a `404`.
-- Every chunk counts as a request for DRF throttling.
 - The system may clean its temp folder and delete paused uploads. Set `BATCH_UPLOAD_TEMP_DIR` to avoid this.
 - Abandoned uploads are not deleted.
 - Completing calls `perform_create`, not a custom `create()`.

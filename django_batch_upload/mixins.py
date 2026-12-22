@@ -33,12 +33,15 @@ class UploadInUse(APIException):
 
 
 class ChunkedUploadMixin:
+    chunk_throttle_classes = []
     is_chunked_upload = False
+    is_chunk_request = False
 
     def initialize_request(self, request, *args, **kwargs):
         request = super().initialize_request(request, *args, **kwargs)
         if self.action in UPLOAD_ACTIONS:
             self.is_chunked_upload = True
+            self.is_chunk_request = self.action == "upload_chunk"
             self.action = "create"
         return request
 
@@ -46,6 +49,11 @@ class ChunkedUploadMixin:
         if self.is_chunked_upload and request.method != "POST":
             request = clone_request(request, "POST")
         super().check_permissions(request)
+
+    def get_throttles(self):
+        if self.is_chunk_request:
+            return [throttle_class() for throttle_class in self.chunk_throttle_classes]
+        return super().get_throttles()
 
     @action(detail=False, methods=["post"], url_path="upload", url_name="upload")
     def start_upload(self, request, *args, **kwargs):

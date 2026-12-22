@@ -17,5 +17,9 @@ router.register(
 router.register(
     "unlimited-filename", views.UnlimitedFilenameViewSet, basename="unlimited-filename"
 )
+router.register("throttled", views.ThrottledViewSet, basename="throttled")
+router.register(
+    "throttled-chunks", views.ThrottledChunksViewSet, basename="throttled-chunks"
+)
 
 urlpatterns = router.urls
