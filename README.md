@@ -86,7 +86,7 @@ The response is `201 Created` with the normal serializer output. After a validat
 ## Notes
 
 - Always continue from the returned offset, also after a `409`. The server does not know the total size, so compare the final offset with the file size before completing.
-- Chunks need a `Content-Length` header, otherwise the response is `411`. To ask for the current offset, send an empty chunk with `Content-Length: 0`. The offset comes back in a `200` or a `409`.
+- Chunks need a `Content-Length` header, otherwise the response is `411`. To ask for the current offset, send an empty chunk with `Content-Length: 0` and any `Upload-Offset`. The offset comes back in a `200` or a `409`.
 - Complete calls `perform_create`, not a custom `create()`.
 - If your viewset restricts `http_method_names`, it must allow `put`.
 - Start and complete accept the formats your viewset's parsers accept.
