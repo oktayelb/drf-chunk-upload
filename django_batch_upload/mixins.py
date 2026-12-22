@@ -55,6 +55,7 @@ class ChunkedUploadMixin:
         url_path="upload/(?P<upload_id>[^/.]+)",
         url_name="upload-chunk",
         parser_classes=[OctetStreamParser],
+        metadata_class=None,
     )
     def upload_chunk(self, request, upload_id, *args, **kwargs):
         upload = self.get_upload(upload_id)
