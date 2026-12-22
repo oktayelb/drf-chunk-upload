@@ -1,5 +1,12 @@
+from django_batch_upload.serializers import MAX_FILENAME_LENGTH
 from django_batch_upload.upload_id import read_upload_id
+from tests.models import Document
 from tests.upload_api import UploadAPITestCase
+
+
+def create_filename(length):
+    extension = ".mp4"
+    return "a" * (length - len(extension)) + extension
 
 
 class StartUploadTests(UploadAPITestCase):
@@ -56,6 +63,48 @@ class StartUploadTests(UploadAPITestCase):
                 self.assertEqual(response.status_code, 201)
                 upload = read_upload_id(response.data["upload_id"], None)
                 self.assertEqual(upload["filename"], "video.mp4")
+
+    def test_filename_at_the_limit_of_the_file_field_can_be_completed(self):
+        max_length = Document._meta.get_field("file").max_length
+
+        response = self.start(filename=create_filename(max_length))
+
+        self.assertEqual(response.status_code, 201)
+        upload_id = response.data["upload_id"]
+        self.send_chunk(upload_id, b"hello", 0)
+        completed = self.complete(upload_id, {"title": "Film"})
+        self.assertEqual(completed.status_code, 201, completed.data)
+
+    def test_filename_over_the_limit_of_the_file_field_is_refused(self):
+        max_length = Document._meta.get_field("file").max_length
+
+        response = self.start(filename=create_filename(max_length + 1))
+
+        self.assert_refused(response, "filename")
+
+    def test_directories_do_not_count_towards_the_limit_of_the_file_field(self):
+        max_length = Document._meta.get_field("file").max_length
+        directory = "d" * (max_length + 1)
+
+        response = self.start(filename=f"{directory}/video.mp4")
+
+        self.assertEqual(response.status_code, 201)
+
+
+class UnlimitedFilenameTests(UploadAPITestCase):
+    basename = "unlimited-filename"
+
+    def test_filename_at_the_general_limit_is_accepted(self):
+        response = self.start(filename=create_filename(MAX_FILENAME_LENGTH))
+
+        self.assertEqual(response.status_code, 201)
+
+    def test_filename_over_the_general_limit_is_refused(self):
+        response = self.start(filename=create_filename(MAX_FILENAME_LENGTH + 1))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("filename", response.data)
+        self.assertFalse(self.upload_directory.exists())
 
 
 class ReadOnlyFileTests(UploadAPITestCase):

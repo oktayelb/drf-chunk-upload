@@ -14,5 +14,8 @@ router.register(
 router.register(
     "owned-documents", views.OwnedDocumentViewSet, basename="owned-document"
 )
+router.register(
+    "unlimited-filename", views.UnlimitedFilenameViewSet, basename="unlimited-filename"
+)
 
 urlpatterns = router.urls

@@ -7,6 +7,7 @@ from tests.serializers import (
     DocumentSerializer,
     ReadOnlyFileSerializer,
     TitleOnlySerializer,
+    UnlimitedFilenameSerializer,
 )
 
 
@@ -46,3 +47,8 @@ class OwnedDocumentViewSet(ChunkedUploadMixin, ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
+
+
+class UnlimitedFilenameViewSet(ChunkedUploadMixin, ModelViewSet):
+    queryset = Document.objects.all()
+    serializer_class = UnlimitedFilenameSerializer
