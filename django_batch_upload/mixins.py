@@ -1,3 +1,4 @@
+import copy
 import io
 
 from rest_framework import serializers, status
@@ -16,13 +17,19 @@ from django_batch_upload.upload_id import (
 )
 
 
-UPLOAD_ACTIONS = ["start_upload", "upload_chunk"]
+UPLOAD_ACTIONS = ["start_upload", "upload_chunk", "complete_upload"]
 
 
 class LengthRequired(APIException):
     status_code = status.HTTP_411_LENGTH_REQUIRED
     default_detail = "The Content-Length header is required."
     default_code = "length_required"
+
+
+class UploadInUse(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Another request is using this upload."
+    default_code = "upload_in_use"
 
 
 class ChunkedUploadMixin:
@@ -75,10 +82,7 @@ class ChunkedUploadMixin:
         except temp_storage.TempFileMissing:
             raise NotFound()
         except temp_storage.UploadLocked:
-            return Response(
-                {"detail": "Another request is using this upload."},
-                status=status.HTTP_409_CONFLICT,
-            )
+            raise UploadInUse()
         except temp_storage.OffsetMismatch as error:
             return Response(
                 {"detail": str(error), "offset": error.current_offset},
@@ -86,6 +90,39 @@ class ChunkedUploadMixin:
             )
 
         return Response({"offset": new_offset})
+
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="upload/(?P<upload_id>[^/.]+)/complete",
+        url_name="upload-complete",
+    )
+    def complete_upload(self, request, upload_id, *args, **kwargs):
+        upload = get_upload(request, upload_id)
+        temp_id = upload["temp_id"]
+        field = upload["field"]
+
+        try:
+            with temp_storage.open_assembled_file(
+                temp_id, upload["filename"]
+            ) as assembled_file:
+                data = copy_data_with_file(request.data, field, assembled_file)
+                serializer = self.get_serializer(data=data)
+                check_upload_field(serializer, field)
+                serializer.is_valid(raise_exception=True)
+                self.perform_create(serializer)
+                temp_storage.delete_temp_file(temp_id)
+        except temp_storage.TempFileMissing:
+            raise NotFound()
+        except temp_storage.UploadLocked:
+            raise UploadInUse()
+
+        headers = self.get_success_headers(serializer.data)
+        return Response(
+            serializer.data,
+            status=status.HTTP_201_CREATED,
+            headers=headers,
+        )
 
 
 def get_upload(request, upload_id):
@@ -117,6 +154,17 @@ def get_chunk_stream(request):
     if body_is_empty:
         return io.BytesIO()
     return request.data
+
+
+def copy_data_with_file(request_data, field_name, assembled_file):
+    if not isinstance(request_data, dict):
+        raise serializers.ValidationError(
+            {"detail": "The request body must be an object."}
+        )
+
+    data = copy.copy(request_data)
+    data[field_name] = assembled_file
+    return data
 
 
 def check_upload_field(serializer, field_name):
