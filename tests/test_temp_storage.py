@@ -174,6 +174,12 @@ class AssembledFileTests(TemporaryDirectoriesMixin, SimpleTestCase):
             with self.assertRaises(temp_storage.UploadLocked):
                 temp_storage.append_chunk(self.temp_id, io.BytesIO(b"!"), 11)
 
+    def test_upload_stays_locked_when_the_assembled_file_is_closed_early(self):
+        with temp_storage.open_assembled_file(self.temp_id, "notes.txt") as assembled:
+            assembled.close()
+            with self.assertRaises(temp_storage.UploadLocked):
+                temp_storage.append_chunk(self.temp_id, io.BytesIO(b"!"), 11)
+
     def test_missing_file_cannot_be_opened(self):
         temp_storage.delete_temp_file(self.temp_id)
 

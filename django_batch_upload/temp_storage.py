@@ -85,10 +85,11 @@ def append_chunk(temp_id, stream, expected_offset):
 
 @contextmanager
 def open_assembled_file(temp_id, filename):
-    with open_locked(temp_id) as temp_file:
+    path = get_temp_path(temp_id)
+    with open_locked(temp_id), path.open("rb") as readable_file:
         yield AssembledFile(
-            file=temp_file,
-            path=get_temp_path(temp_id),
+            file=readable_file,
+            path=path,
             filename=filename,
             size=get_current_size(temp_id),
         )
