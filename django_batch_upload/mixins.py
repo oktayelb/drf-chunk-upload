@@ -20,17 +20,17 @@ UPLOAD_ACTIONS = ["start_upload", "upload_chunk"]
 
 
 class ChunkedUploadMixin:
-    upload_action = None
+    is_chunked_upload = False
 
     def initialize_request(self, request, *args, **kwargs):
         request = super().initialize_request(request, *args, **kwargs)
         if self.action in UPLOAD_ACTIONS:
-            self.upload_action = self.action
+            self.is_chunked_upload = True
             self.action = "create"
         return request
 
     def check_permissions(self, request):
-        if self.upload_action is not None and request.method != "POST":
+        if self.is_chunked_upload and request.method != "POST":
             request = clone_request(request, "POST")
         super().check_permissions(request)
 
