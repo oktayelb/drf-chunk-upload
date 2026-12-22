@@ -31,10 +31,11 @@ class ActionBranchingTests(UploadAPITestCase):
     def test_upload_requests_use_the_create_permissions_and_serializer(self):
         self.client.force_authenticate(self.admin)
 
-        upload_id = self.start_and_get_id()
-        response = self.send_chunk(upload_id, b"hello", 0)
+        upload_id = self.upload(b"hello")
+        response = self.complete(upload_id, {"title": "Film"})
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(set(response.data), {"id", "title", "file"})
 
     def test_user_denied_create_cannot_start(self):
         response = self.start()
@@ -52,6 +53,16 @@ class ActionBranchingTests(UploadAPITestCase):
         self.assertEqual(response.status_code, 403)
         temp_path = self.get_temp_path(upload_id, self.admin)
         self.assertEqual(temp_path.read_bytes(), b"")
+
+    def test_user_denied_create_cannot_complete(self):
+        self.client.force_authenticate(self.admin)
+        upload_id = self.upload(b"hello")
+        self.admin.is_staff = False
+
+        response = self.complete(upload_id, {"title": "Film"})
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Document.objects.exists())
 
     def test_ordinary_actions_keep_their_own_action(self):
         document = Document.objects.create(title="Notes", file="documents/notes.txt")
@@ -97,22 +108,24 @@ class ModelPermissionsTests(UploadAPITestCase):
     def delete_document(self, document):
         return self.client.delete(self.get_url("detail", pk=document.pk))
 
-    def test_user_with_only_add_can_start_and_send_chunks(self):
+    def test_user_with_only_add_can_use_the_full_flow(self):
         self.client.force_authenticate(
             self.create_user_with_permissions("add_document")
         )
 
-        upload_id = self.start_and_get_id()
-        response = self.send_chunk(upload_id, b"hello", 0)
+        upload_id = self.upload(b"hello")
+        response = self.complete(upload_id, {"title": "Film"})
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Document.objects.count(), 1)
 
-    def test_user_without_add_cannot_start_or_send_chunks(self):
+    def test_user_without_add_cannot_use_any_upload_endpoint(self):
         user = self.create_user_with_permissions("change_document", "delete_document")
         self.client.force_authenticate(user)
 
         self.assertEqual(self.start().status_code, 403)
         self.assertEqual(self.send_chunk("any-id", b"hello", 0).status_code, 403)
+        self.assertEqual(self.complete("any-id", {}).status_code, 403)
 
     def test_ordinary_put_and_delete_are_refused_with_only_add(self):
         document = Document.objects.create(title="Notes", file="documents/notes.txt")
@@ -152,6 +165,10 @@ class OptionsTests(UploadAPITestCase):
                     chunk = self.client.options(
                         self.get_url("upload-chunk", upload_id="any-id")
                     )
+                    complete = self.client.options(
+                        self.get_url("upload-complete", upload_id="any-id")
+                    )
 
                     self.assertLess(start.status_code, 500)
                     self.assertLess(chunk.status_code, 500)
+                    self.assertLess(complete.status_code, 500)

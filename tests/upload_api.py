@@ -36,3 +36,14 @@ class UploadAPITestCase(TemporaryDirectoriesMixin, APITestCase):
     def get_temp_path(self, upload_id, user=None):
         upload = read_upload_id(upload_id, user)
         return temp_storage.get_temp_path(upload["temp_id"])
+
+    def upload(self, content):
+        upload_id = self.start_and_get_id()
+        response = self.send_chunk(upload_id, content, 0)
+        self.assertEqual(response.status_code, 200, response.data)
+        return upload_id
+
+    def complete(self, upload_id, data, format="json"):
+        return self.client.post(
+            self.get_url("upload-complete", upload_id=upload_id), data, format=format
+        )

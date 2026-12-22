@@ -11,5 +11,8 @@ router.register(
 router.register(
     "model-permissions", views.ModelPermissionsViewSet, basename="model-permissions"
 )
+router.register(
+    "owned-documents", views.OwnedDocumentViewSet, basename="owned-document"
+)
 
 urlpatterns = router.urls
