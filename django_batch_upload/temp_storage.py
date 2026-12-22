@@ -13,6 +13,10 @@ BLOCK_SIZE = 64 * 1024
 DEFAULT_CONTENT_TYPE = "application/octet-stream"
 
 
+class TempFileMissing(FileNotFoundError):
+    pass
+
+
 class UploadLocked(Exception):
     pass
 
@@ -97,12 +101,17 @@ def delete_temp_file(temp_id):
 @contextmanager
 def open_locked(temp_id):
     path = get_temp_path(temp_id)
-    with path.open("r+b") as temp_file:
+    try:
+        temp_file = path.open("r+b")
+    except FileNotFoundError as error:
+        raise TempFileMissing(path) from error
+
+    with temp_file:
         if not locks.lock(temp_file, locks.LOCK_EX | locks.LOCK_NB):
             raise UploadLocked()
 
         removed_while_opening = not path.exists()
         if removed_while_opening:
-            raise FileNotFoundError(path)
+            raise TempFileMissing(path)
 
         yield temp_file

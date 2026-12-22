@@ -72,7 +72,7 @@ class ChunkedUploadMixin:
             new_offset = temp_storage.append_chunk(
                 upload["temp_id"], chunk, expected_offset
             )
-        except FileNotFoundError:
+        except temp_storage.TempFileMissing:
             raise NotFound()
         except temp_storage.UploadLocked:
             return Response(
