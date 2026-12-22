@@ -40,7 +40,7 @@ class ChunkedUploadMixin:
         start_serializer.is_valid(raise_exception=True)
         field = start_serializer.validated_data["field"]
         filename = start_serializer.validated_data["filename"]
-        self.check_upload_field(field)
+        check_upload_field(self.get_serializer(), field)
 
         temp_id = temp_storage.create_temp_file()
         upload_id = create_upload_id(temp_id, field, filename, request.user)
@@ -58,9 +58,9 @@ class ChunkedUploadMixin:
         metadata_class=None,
     )
     def upload_chunk(self, request, upload_id, *args, **kwargs):
-        upload = self.get_upload(upload_id)
-        expected_offset = self.get_upload_offset()
-        chunk = self.get_chunk_stream()
+        upload = get_upload(request, upload_id)
+        expected_offset = get_upload_offset(request)
+        chunk = get_chunk_stream(request)
 
         try:
             new_offset = temp_storage.append_chunk(
@@ -81,37 +81,41 @@ class ChunkedUploadMixin:
 
         return Response({"offset": new_offset})
 
-    def get_upload(self, upload_id):
-        try:
-            return read_upload_id(upload_id, self.request.user)
-        except InvalidUploadId:
-            raise NotFound()
 
-    def get_upload_offset(self):
-        header = self.request.headers.get("Upload-Offset", "")
-        try:
-            offset = int(header)
-        except ValueError:
-            offset = None
+def get_upload(request, upload_id):
+    try:
+        return read_upload_id(upload_id, request.user)
+    except InvalidUploadId:
+        raise NotFound()
 
-        if offset is None or offset < 0:
-            raise serializers.ValidationError(
-                {"detail": "The Upload-Offset header must be a non-negative integer."}
-            )
-        return offset
 
-    def get_chunk_stream(self):
-        body_is_empty = self.request.stream is None
-        if body_is_empty:
-            return io.BytesIO()
-        return self.request.data
+def get_upload_offset(request):
+    header = request.headers.get("Upload-Offset", "")
+    try:
+        offset = int(header)
+    except ValueError:
+        offset = None
 
-    def check_upload_field(self, field_name):
-        field = self.get_serializer().fields.get(field_name)
-        is_writable_file_field = (
-            isinstance(field, serializers.FileField) and not field.read_only
+    if offset is None or offset < 0:
+        raise serializers.ValidationError(
+            {"detail": "The Upload-Offset header must be a non-negative integer."}
         )
-        if not is_writable_file_field:
-            raise serializers.ValidationError(
-                {"field": ["This is not a writable file field."]}
-            )
+    return offset
+
+
+def get_chunk_stream(request):
+    body_is_empty = request.stream is None
+    if body_is_empty:
+        return io.BytesIO()
+    return request.data
+
+
+def check_upload_field(serializer, field_name):
+    field = serializer.fields.get(field_name)
+    is_writable_file_field = (
+        isinstance(field, serializers.FileField) and not field.read_only
+    )
+    if not is_writable_file_field:
+        raise serializers.ValidationError(
+            {"field": ["This is not a writable file field."]}
+        )
