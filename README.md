@@ -1,103 +1,109 @@
 # django-batch-upload
 
-A simple Django REST Framework addition that lets users upload big files chunk by chunk. It works with `FileField`s only and needs no changes to your models.
+Upload big files in chunks with Django REST Framework.
+
+Add one mixin to your viewset. Your models stay the same. It works with `FileField`s only.
 
 ## Install
 
-The package is not published. Install it from a local checkout:
-
 ```
-pip install -e /path/to/django-batch-upload
+pip install git+https://github.com/oktayelb/drf-chunk-upoad.git
 ```
 
-## Usage
+Requires Python 3.10+, Django 4.2+ and DRF 3.14+.
 
-Add the mixin to your viewset, before the DRF base class:
+## Setup
+
+Put the mixin before the DRF base class:
 
 ```python
 from django_batch_upload import ChunkedUploadMixin
+from rest_framework.viewsets import ModelViewSet
 
 class DocumentViewSet(ChunkedUploadMixin, ModelViewSet):
     queryset = Document.objects.all()
     serializer_class = DocumentSerializer
 ```
 
-A DRF router adds the endpoints automatically. They use the same permissions as `create`.
+A DRF router adds the upload endpoints. They use the same permissions as `create`.
 
-### 1. Start
+## Uploading a file
 
-```http
-POST /documents/upload/
-Content-Type: application/json
+| Step | Request | Send | Get back |
+|---|---|---|---|
+| 1. Start | `POST /documents/upload/` | `field` and `filename` | `upload_id` and `offset` |
+| 2. Send a chunk | `PUT /documents/upload/{upload_id}/` | raw bytes | the new `offset` |
+| 3. Complete | `POST /documents/upload/{upload_id}/complete/` | the other fields | the created object |
 
-{"field": "file", "filename": "video.mp4"}
+Repeat step 2 until the whole file is sent. Each chunk needs these headers:
+
+- `Content-Type: application/octet-stream`
+- `Content-Length`: the size of the chunk
+- `Upload-Offset`: the last `offset` you got back
+
+Example client:
+
+```python
+import os
+import requests
+
+url = "https://example.com/documents/upload/"
+path = "video.mp4"
+chunk_size = 5 * 1024 * 1024
+
+session = requests.Session()
+session.headers["Authorization"] = "Token ..."
+
+response = session.post(url, json={"field": "file", "filename": path})
+response.raise_for_status()
+upload = response.json()
+upload_url = f"{url}{upload['upload_id']}/"
+offset = upload["offset"]
+
+with open(path, "rb") as file:
+    while offset < os.path.getsize(path):
+        file.seek(offset)
+        response = session.put(
+            upload_url,
+            data=file.read(chunk_size),
+            headers={
+                "Content-Type": "application/octet-stream",
+                "Upload-Offset": str(offset),
+            },
+        )
+        response.raise_for_status()
+        offset = response.json()["offset"]
+
+response = session.post(f"{upload_url}complete/", json={"title": "My video"})
+response.raise_for_status()
 ```
 
-`201 Created`
+### Resuming
 
-```json
-{"upload_id": "...", "offset": 0}
-```
+If `Upload-Offset` is wrong, nothing is written. You get a `409` with the correct `offset`, so continue from there.
 
-### 2. Send chunks
+A `409` without an `offset` means another request is using the upload. Try again later.
 
-Repeat with the returned offset until the whole file is sent. The body is the raw bytes of the chunk.
-
-```http
-PUT /documents/upload/{upload_id}/
-Content-Type: application/octet-stream
-Content-Length: 5
-Upload-Offset: 0
-
-hello
-```
-
-`200 OK`
-
-```json
-{"offset": 5}
-```
-
-If `Upload-Offset` is wrong, nothing is written and the response is `409 Conflict` with the current offset:
-
-```json
-{"detail": "The current offset is 5.", "offset": 5}
-```
-
-A `409` without an offset means another request is using the upload. Try again later.
-
-### 3. Complete
-
-Send the remaining serializer fields:
-
-```http
-POST /documents/upload/{upload_id}/complete/
-Content-Type: application/json
-
-{"title": "My video"}
-```
-
-The response is `201 Created` with the normal serializer output. After a validation error (`400`), fix the fields and send this request again.
+If step 3 returns a `400`, fix the fields and send it again. The file is kept.
 
 ## Settings
 
-`BATCH_UPLOAD_TEMP_DIR`: where unfinished uploads are kept. Defaults to `django_batch_upload` in the system temp directory. Use a private directory, ideally on the same filesystem as `MEDIA_ROOT`. If you run several servers, they must share it.
+`BATCH_UPLOAD_TEMP_DIR` is the folder for unfinished uploads. The default is `django_batch_upload` in the system temp folder.
 
-## Notes
+In production, use a private folder. If you run several servers, they must share it.
 
-- Always continue from the returned offset, also after a `409`. The server does not know the total size, so compare the final offset with the file size before completing.
-- Chunks need a `Content-Length` header, otherwise the response is `411`. To ask for the current offset, send an empty chunk with `Content-Length: 0` and any `Upload-Offset`. The offset comes back in a `200` or a `409`.
-- Complete calls `perform_create`, not a custom `create()`.
-- If your viewset restricts `http_method_names`, it must allow `put`.
-- Start and complete accept the formats your viewset's parsers accept.
-- If saving fails after the file was moved to storage, the upload must be restarted.
-- Abandoned uploads are not cleaned up.
-- Anonymous uploads are not tied to a user: any anonymous client with the upload id can use it.
+## Limits
 
-## Tests
+- The server does not know the full file size. Check that the final `offset` equals the file size before completing.
+- There is no maximum upload size.
+- Abandoned uploads are not deleted.
+- Completing calls `perform_create`, not a custom `create()`.
+- If saving fails after the file has moved to storage, start the upload again.
+- If your viewset sets `http_method_names`, include `put`.
+- Anyone who has the id of an anonymous upload can use it, unless they are logged in.
 
-From the project root, with the package installed:
+## More
 
-```
-python -m django test --settings=tests.settings
-```
+- [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md)
+- [License](LICENSE) (MIT)
