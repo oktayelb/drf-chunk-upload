@@ -1,3 +1,4 @@
+import mimetypes
 import os
 import tempfile
 import uuid
@@ -9,6 +10,7 @@ from django.core.files import locks
 from django.core.files.uploadedfile import UploadedFile
 
 BLOCK_SIZE = 64 * 1024
+DEFAULT_CONTENT_TYPE = "application/octet-stream"
 
 
 class UploadLocked(Exception):
@@ -26,13 +28,21 @@ class AssembledFile(UploadedFile):
         super().__init__(
             file=file,
             name=filename,
-            content_type="application/octet-stream",
+            content_type=guess_content_type(filename),
             size=size,
         )
         self.path = path
 
     def temporary_file_path(self):
         return str(self.path)
+
+
+def guess_content_type(filename):
+    content_type, encoding = mimetypes.guess_type(filename)
+    is_compressed = encoding is not None
+    if content_type is None or is_compressed:
+        return DEFAULT_CONTENT_TYPE
+    return content_type
 
 
 def get_temp_directory():
