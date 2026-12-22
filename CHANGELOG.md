@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: simultaneous complete requests could create duplicate objects when the storage closes the file while saving.
+- Fixed: filenames too long for the filesystem are now refused at start. The limit is 240 bytes.
+
 ## 0.1.0 - 2026-12-22
 
 First version.

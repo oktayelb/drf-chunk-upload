@@ -86,6 +86,8 @@ A `409` without an `offset` means another request is using the upload. Try again
 
 If step 3 returns a `400`, fix the fields and send it again. The file is kept.
 
+To resume after a pause, keep the `upload_id`. Send an empty chunk with `Content-Length: 0` and `Upload-Offset: 0` to get the current `offset`, in a `200` or a `409`.
+
 ## Settings
 
 `BATCH_UPLOAD_TEMP_DIR` is the folder for unfinished uploads. The default is `django_batch_upload` in the system temp folder.
@@ -96,6 +98,9 @@ In production, use a private folder. If you run several servers, they must share
 
 - The server does not know the full file size. Check that the final `offset` equals the file size before completing.
 - There is no maximum upload size.
+- If the response to step 3 is lost, the object may already exist. Sending step 3 again then returns a `404`.
+- Every chunk counts as a request for DRF throttling.
+- The system may clean its temp folder and delete paused uploads. Set `BATCH_UPLOAD_TEMP_DIR` to avoid this.
 - Abandoned uploads are not deleted.
 - Completing calls `perform_create`, not a custom `create()`.
 - If saving fails after the file has moved to storage, start the upload again.
