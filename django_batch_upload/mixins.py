@@ -2,7 +2,7 @@ import io
 
 from rest_framework import serializers, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import APIException, NotFound
 from rest_framework.request import clone_request
 from rest_framework.response import Response
 
@@ -17,6 +17,12 @@ from django_batch_upload.upload_id import (
 
 
 UPLOAD_ACTIONS = ["start_upload", "upload_chunk"]
+
+
+class LengthRequired(APIException):
+    status_code = status.HTTP_411_LENGTH_REQUIRED
+    default_detail = "The Content-Length header is required."
+    default_code = "length_required"
 
 
 class ChunkedUploadMixin:
@@ -104,6 +110,9 @@ def get_upload_offset(request):
 
 
 def get_chunk_stream(request):
+    if not request.headers.get("Content-Length"):
+        raise LengthRequired()
+
     body_is_empty = request.stream is None
     if body_is_empty:
         return io.BytesIO()
