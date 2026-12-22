@@ -3,6 +3,7 @@ import io
 from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
+from rest_framework.request import clone_request
 from rest_framework.response import Response
 
 from django_batch_upload import temp_storage
@@ -15,7 +16,24 @@ from django_batch_upload.upload_id import (
 )
 
 
+UPLOAD_ACTIONS = ["start_upload", "upload_chunk"]
+
+
 class ChunkedUploadMixin:
+    upload_action = None
+
+    def initialize_request(self, request, *args, **kwargs):
+        request = super().initialize_request(request, *args, **kwargs)
+        if self.action in UPLOAD_ACTIONS:
+            self.upload_action = self.action
+            self.action = "create"
+        return request
+
+    def check_permissions(self, request):
+        if self.upload_action is not None and request.method != "POST":
+            request = clone_request(request, "POST")
+        super().check_permissions(request)
+
     @action(detail=False, methods=["post"], url_path="upload", url_name="upload")
     def start_upload(self, request, *args, **kwargs):
         start_serializer = StartUploadSerializer(data=request.data)
