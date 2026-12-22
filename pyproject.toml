@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,11 +7,26 @@ name = "django-batch-upload"
 version = "0.1.0"
 description = "Chunked file uploads for Django REST Framework viewsets"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
+keywords = ["django", "django-rest-framework", "upload", "chunked-upload"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Web Environment",
+    "Framework :: Django",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+]
 dependencies = [
     "Django>=4.2",
     "djangorestframework>=3.14",
 ]
+
+[project.urls]
+Repository = "https://github.com/oktayelb/drf-chunk-upoad"
+Issues = "https://github.com/oktayelb/drf-chunk-upoad/issues"
+Changelog = "https://github.com/oktayelb/drf-chunk-upoad/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
 packages = ["django_batch_upload"]
