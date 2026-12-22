@@ -2,16 +2,24 @@ from django.core.exceptions import SuspiciousFileOperation
 from django.utils.text import get_valid_filename
 from rest_framework import serializers
 
-MAX_FILENAME_LENGTH = 255
+FILESYSTEM_NAME_LIMIT = 255
+SPACE_FOR_STORAGE_SUFFIX = 15
+MAX_FILENAME_BYTES = FILESYSTEM_NAME_LIMIT - SPACE_FOR_STORAGE_SUFFIX
 
 
 class StartUploadSerializer(serializers.Serializer):
     field = serializers.CharField()
-    filename = serializers.CharField(max_length=MAX_FILENAME_LENGTH)
+    filename = serializers.CharField()
 
     def validate_filename(self, filename):
         filename_without_directories = filename.replace("\\", "/").split("/")[-1]
         try:
-            return get_valid_filename(filename_without_directories)
+            valid_filename = get_valid_filename(filename_without_directories)
         except SuspiciousFileOperation:
             raise serializers.ValidationError("The filename is not valid.")
+
+        if len(valid_filename.encode()) > MAX_FILENAME_BYTES:
+            raise serializers.ValidationError(
+                f"The filename must have at most {MAX_FILENAME_BYTES} bytes."
+            )
+        return valid_filename

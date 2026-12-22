@@ -1,4 +1,4 @@
-from django_batch_upload.serializers import MAX_FILENAME_LENGTH
+from django_batch_upload.serializers import MAX_FILENAME_BYTES
 from django_batch_upload.upload_id import read_upload_id
 from tests.models import Document
 from tests.upload_api import UploadAPITestCase
@@ -94,13 +94,21 @@ class StartUploadTests(UploadAPITestCase):
 class UnlimitedFilenameTests(UploadAPITestCase):
     basename = "unlimited-filename"
 
+    def test_filename_length_is_limited_in_bytes(self):
+        too_long_filename = "字" * 96 + ".txt"
+
+        response = self.start(filename=too_long_filename)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("filename", response.data)
+
     def test_filename_at_the_general_limit_is_accepted(self):
-        response = self.start(filename=create_filename(MAX_FILENAME_LENGTH))
+        response = self.start(filename=create_filename(MAX_FILENAME_BYTES))
 
         self.assertEqual(response.status_code, 201)
 
     def test_filename_over_the_general_limit_is_refused(self):
-        response = self.start(filename=create_filename(MAX_FILENAME_LENGTH + 1))
+        response = self.start(filename=create_filename(MAX_FILENAME_BYTES + 1))
 
         self.assertEqual(response.status_code, 400)
         self.assertIn("filename", response.data)
