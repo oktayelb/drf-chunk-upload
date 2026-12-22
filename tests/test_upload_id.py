@@ -15,7 +15,7 @@ class UploadIdTests(SimpleTestCase):
         self.other_user = User(pk=2)
 
     def create_for(self, user):
-        return create_upload_id("abc123", "file", "video.mp4", user)
+        return create_upload_id("abc123", "file", "video.mp4", 5, user)
 
     def assert_invalid(self, upload_id, user):
         with self.assertRaises(InvalidUploadId):
@@ -29,10 +29,11 @@ class UploadIdTests(SimpleTestCase):
                 self.assertEqual(upload["temp_id"], "abc123")
                 self.assertEqual(upload["field"], "file")
                 self.assertEqual(upload["filename"], "video.mp4")
+                self.assertEqual(upload["size"], 5)
 
     def test_changed_payload_is_refused(self):
         original = self.create_for(self.user)
-        other = create_upload_id("other", "file", "video.mp4", self.user)
+        other = create_upload_id("other", "file", "video.mp4", 5, self.user)
         original_signature = original.split(":", 1)[1]
         other_payload = other.split(":", 1)[0]
 

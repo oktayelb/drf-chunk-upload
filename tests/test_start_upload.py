@@ -25,7 +25,7 @@ class StartUploadTests(UploadAPITestCase):
         self.assertEqual(temp_path.read_bytes(), b"")
 
     def test_missing_values_are_refused(self):
-        complete_body = {"field": "file", "filename": "video.mp4"}
+        complete_body = {"field": "file", "filename": "video.mp4", "size": 5}
         for missing_name in complete_body:
             with self.subTest(missing_name=missing_name):
                 body = dict(complete_body)
@@ -50,6 +50,11 @@ class StartUploadTests(UploadAPITestCase):
             with self.subTest(filename=filename):
                 self.assert_refused(self.start(filename=filename), "filename")
 
+    def test_invalid_sizes_are_refused(self):
+        for size in [-1, "abc", 1.5, None]:
+            with self.subTest(size=size):
+                self.assert_refused(self.start(size=size), "size")
+
     def test_directories_are_stripped_from_the_filename(self):
         for filename in [
             "/etc/video.mp4",
@@ -67,7 +72,7 @@ class StartUploadTests(UploadAPITestCase):
     def test_filename_at_the_limit_of_the_file_field_can_be_completed(self):
         max_length = Document._meta.get_field("file").max_length
 
-        response = self.start(filename=create_filename(max_length))
+        response = self.start(filename=create_filename(max_length), size=5)
 
         self.assertEqual(response.status_code, 201)
         upload_id = response.data["upload_id"]

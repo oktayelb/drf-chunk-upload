@@ -10,6 +10,7 @@ MAX_FILENAME_BYTES = FILESYSTEM_NAME_LIMIT - SPACE_FOR_STORAGE_SUFFIX
 class StartUploadSerializer(serializers.Serializer):
     field = serializers.CharField()
     filename = serializers.CharField()
+    size = serializers.IntegerField(min_value=0)
 
     def validate_filename(self, filename):
         filename_without_directories = filename.replace("\\", "/").split("/")[-1]

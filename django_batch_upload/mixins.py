@@ -61,12 +61,13 @@ class ChunkedUploadMixin:
         start_serializer.is_valid(raise_exception=True)
         field = start_serializer.validated_data["field"]
         filename = start_serializer.validated_data["filename"]
+        size = start_serializer.validated_data["size"]
         serializer = self.get_serializer()
         check_upload_field(serializer, field)
         check_filename_length(filename, serializer.fields[field].max_length)
 
         temp_id = temp_storage.create_temp_file()
-        upload_id = create_upload_id(temp_id, field, filename, request.user)
+        upload_id = create_upload_id(temp_id, field, filename, size, request.user)
         return Response(
             {"upload_id": upload_id, "offset": 0},
             status=status.HTTP_201_CREATED,
@@ -83,20 +84,26 @@ class ChunkedUploadMixin:
     def upload_chunk(self, request, upload_id, *args, **kwargs):
         upload = get_upload(request, upload_id)
         expected_offset = get_upload_offset(request)
+        chunk_size = get_chunk_size(request)
         chunk = get_chunk_stream(request)
 
         try:
             new_offset = temp_storage.append_chunk(
-                upload["temp_id"], chunk, expected_offset
+                upload["temp_id"],
+                chunk,
+                expected_offset,
+                chunk_size,
+                upload["size"],
             )
         except temp_storage.TempFileMissing:
             raise NotFound()
         except temp_storage.UploadLocked:
             raise UploadInUse()
         except temp_storage.OffsetMismatch as error:
-            return Response(
-                {"detail": str(error), "offset": error.current_offset},
-                status=status.HTTP_409_CONFLICT,
+            return create_offset_conflict_response(str(error), error.current_offset)
+        except temp_storage.ChunkTooLarge:
+            raise serializers.ValidationError(
+                {"detail": "The chunk goes past the declared file size."}
             )
 
         return Response({"offset": new_offset})
@@ -114,7 +121,7 @@ class ChunkedUploadMixin:
 
         try:
             with temp_storage.open_assembled_file(
-                temp_id, upload["filename"]
+                temp_id, upload["filename"], upload["size"]
             ) as assembled_file:
                 data = copy_data_with_file(request.data, field, assembled_file)
                 serializer = self.get_serializer(data=data)
@@ -126,6 +133,10 @@ class ChunkedUploadMixin:
             raise NotFound()
         except temp_storage.UploadLocked:
             raise UploadInUse()
+        except temp_storage.IncompleteUpload as error:
+            return create_offset_conflict_response(
+                "The upload is not complete.", error.current_offset
+            )
 
         headers = self.get_success_headers(serializer.data)
         return Response(
@@ -156,10 +167,21 @@ def get_upload_offset(request):
     return offset
 
 
-def get_chunk_stream(request):
-    if not request.headers.get("Content-Length"):
+def get_chunk_size(request):
+    header = request.headers.get("Content-Length")
+    if not header:
         raise LengthRequired()
+    return int(header)
 
+
+def create_offset_conflict_response(detail, current_offset):
+    return Response(
+        {"detail": detail, "offset": current_offset},
+        status=status.HTTP_409_CONFLICT,
+    )
+
+
+def get_chunk_stream(request):
     body_is_empty = request.stream is None
     if body_is_empty:
         return io.BytesIO()

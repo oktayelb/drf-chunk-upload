@@ -104,6 +104,31 @@ class UploadChunkTests(UploadAPITestCase):
         self.assertFalse(self.temp_path.exists())
 
 
+class DeclaredSizeTests(UploadAPITestCase):
+    def setUp(self):
+        super().setUp()
+        self.upload_id = self.upload(b"hello", size=8)
+        self.temp_path = self.get_temp_path(self.upload_id)
+
+    def test_chunk_past_the_declared_size_is_refused(self):
+        response = self.send_chunk(self.upload_id, b"four", 5)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.temp_path.read_bytes(), b"hello")
+
+    def test_chunk_that_reaches_the_declared_size_is_accepted(self):
+        response = self.send_chunk(self.upload_id, b"end", 5)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {"offset": 8})
+
+    def test_wrong_offset_is_reported_before_the_size(self):
+        response = self.send_chunk(self.upload_id, b"too large", 0)
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data["offset"], 5)
+
+
 class UploadOwnerTests(UploadAPITestCase):
     def setUp(self):
         super().setUp()

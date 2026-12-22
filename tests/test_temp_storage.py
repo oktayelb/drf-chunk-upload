@@ -10,6 +10,15 @@ from django_batch_upload import temp_storage
 from tests.temporary_directories import TemporaryDirectoriesMixin
 
 
+TOTAL_SIZE = 1_000_000
+
+
+def append_bytes(temp_id, content, offset, total_size=TOTAL_SIZE):
+    return temp_storage.append_chunk(
+        temp_id, io.BytesIO(content), offset, len(content), total_size
+    )
+
+
 class InterruptedStream:
     def __init__(self, received):
         self.received = io.BytesIO(received)
@@ -72,7 +81,7 @@ class AppendChunkTests(TemporaryDirectoriesMixin, SimpleTestCase):
         self.temp_id = temp_storage.create_temp_file()
 
     def append(self, content, offset):
-        return temp_storage.append_chunk(self.temp_id, io.BytesIO(content), offset)
+        return append_bytes(self.temp_id, content, offset)
 
     def read_temp_file(self):
         return temp_storage.get_temp_path(self.temp_id).read_bytes()
@@ -95,7 +104,9 @@ class AppendChunkTests(TemporaryDirectoriesMixin, SimpleTestCase):
         content = b"0123456789" * temp_storage.BLOCK_SIZE
         stream = RecordingStream(content)
 
-        new_offset = temp_storage.append_chunk(self.temp_id, stream, 0)
+        new_offset = temp_storage.append_chunk(
+            self.temp_id, stream, 0, len(content), TOTAL_SIZE
+        )
 
         self.assertEqual(new_offset, len(content))
         self.assertEqual(self.read_temp_file(), content)
@@ -116,7 +127,13 @@ class AppendChunkTests(TemporaryDirectoriesMixin, SimpleTestCase):
         received = b"a" * (temp_storage.BLOCK_SIZE + 10)
 
         with self.assertRaises(ConnectionResetError):
-            temp_storage.append_chunk(self.temp_id, InterruptedStream(received), 0)
+            temp_storage.append_chunk(
+                self.temp_id,
+                InterruptedStream(received),
+                0,
+                len(received) + 3,
+                TOTAL_SIZE,
+            )
 
         self.assertEqual(temp_storage.get_current_size(self.temp_id), len(received))
         self.append(b"end", len(received))
@@ -143,11 +160,13 @@ class AssembledFileTests(TemporaryDirectoriesMixin, SimpleTestCase):
     def setUp(self):
         super().setUp()
         self.temp_id = temp_storage.create_temp_file()
-        temp_storage.append_chunk(self.temp_id, io.BytesIO(b"hello "), 0)
-        temp_storage.append_chunk(self.temp_id, io.BytesIO(b"world"), 6)
+        append_bytes(self.temp_id, b"hello ", 0)
+        append_bytes(self.temp_id, b"world", 6)
 
     def test_assembled_file_has_contents_name_size_and_path(self):
-        with temp_storage.open_assembled_file(self.temp_id, "notes.txt") as assembled:
+        with temp_storage.open_assembled_file(
+            self.temp_id, "notes.txt", 11
+        ) as assembled:
             self.assertEqual(assembled.read(), b"hello world")
             self.assertEqual(assembled.name, "notes.txt")
             self.assertEqual(assembled.size, 11)
@@ -165,26 +184,28 @@ class AssembledFileTests(TemporaryDirectoriesMixin, SimpleTestCase):
         for filename, content_type in expected_content_types.items():
             with self.subTest(filename=filename):
                 with temp_storage.open_assembled_file(
-                    self.temp_id, filename
+                    self.temp_id, filename, 11
                 ) as assembled:
                     self.assertEqual(assembled.content_type, content_type)
 
     def test_upload_is_locked_while_the_assembled_file_is_open(self):
-        with temp_storage.open_assembled_file(self.temp_id, "notes.txt"):
+        with temp_storage.open_assembled_file(self.temp_id, "notes.txt", 11):
             with self.assertRaises(temp_storage.UploadLocked):
-                temp_storage.append_chunk(self.temp_id, io.BytesIO(b"!"), 11)
+                append_bytes(self.temp_id, b"!", 11)
 
     def test_upload_stays_locked_when_the_assembled_file_is_closed_early(self):
-        with temp_storage.open_assembled_file(self.temp_id, "notes.txt") as assembled:
+        with temp_storage.open_assembled_file(
+            self.temp_id, "notes.txt", 11
+        ) as assembled:
             assembled.close()
             with self.assertRaises(temp_storage.UploadLocked):
-                temp_storage.append_chunk(self.temp_id, io.BytesIO(b"!"), 11)
+                append_bytes(self.temp_id, b"!", 11)
 
     def test_missing_file_cannot_be_opened(self):
         temp_storage.delete_temp_file(self.temp_id)
 
         with self.assertRaises(FileNotFoundError):
-            with temp_storage.open_assembled_file(self.temp_id, "notes.txt"):
+            with temp_storage.open_assembled_file(self.temp_id, "notes.txt", 11):
                 pass
 
 

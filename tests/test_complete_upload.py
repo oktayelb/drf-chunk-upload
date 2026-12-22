@@ -27,7 +27,8 @@ class CompleteUploadTests(UploadAPITestCase):
         for body_format in ["json", "multipart"]:
             with self.subTest(body_format=body_format):
                 Document.objects.all().delete()
-                upload_id = self.start_and_get_id()
+                size = sum(len(chunk) for chunk in chunks)
+                upload_id = self.start_and_get_id(size=size)
                 offset = 0
                 for chunk in chunks:
                     offset = self.send_chunk(upload_id, chunk, offset).data["offset"]
@@ -44,8 +45,23 @@ class CompleteUploadTests(UploadAPITestCase):
                 retrieved = self.client.get(self.get_url("detail", pk=document.pk))
                 self.assertEqual(response.data, retrieved.data)
 
+    def test_incomplete_upload_is_refused_and_can_be_finished(self):
+        upload_id = self.upload(b"hello", size=11)
+
+        refused = self.complete(upload_id, {"title": "Film"})
+
+        self.assertEqual(refused.status_code, 409)
+        self.assertEqual(refused.data["offset"], 5)
+        self.assert_nothing_created()
+
+        self.send_chunk(upload_id, b" world", refused.data["offset"])
+        completed = self.complete(upload_id, {"title": "Film"})
+
+        self.assertEqual(completed.status_code, 201)
+        self.assertEqual(self.read_stored_file(Document.objects.get()), b"hello world")
+
     def test_flow_resumes_after_a_conflict(self):
-        upload_id = self.upload(b"hello")
+        upload_id = self.upload(b"hello", size=11)
         conflict = self.send_chunk(upload_id, b"wrong", 0)
         self.assertEqual(conflict.status_code, 409)
         self.send_chunk(upload_id, b" world", conflict.data["offset"])
@@ -72,7 +88,7 @@ class CompleteUploadTests(UploadAPITestCase):
         self.assert_no_temp_files()
 
     def test_empty_upload_is_refused(self):
-        upload_id = self.start_and_get_id()
+        upload_id = self.start_and_get_id(size=0)
 
         response = self.complete(upload_id, {"title": "Film"})
 

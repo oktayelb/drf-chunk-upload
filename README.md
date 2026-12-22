@@ -31,7 +31,7 @@ A DRF router adds the upload endpoints. They use the same permissions as `create
 
 | Step | Request | Send | Get back |
 |---|---|---|---|
-| 1. Start | `POST /documents/upload/` | `field` and `filename` | `upload_id` and `offset` |
+| 1. Start | `POST /documents/upload/` | `field`, `filename` and `size` in bytes | `upload_id` and `offset` |
 | 2. Send a chunk | `PUT /documents/upload/{upload_id}/` | raw bytes | the new `offset` |
 | 3. Complete | `POST /documents/upload/{upload_id}/complete/` | the other fields | the created object |
 
@@ -54,14 +54,15 @@ chunk_size = 5 * 1024 * 1024
 session = requests.Session()
 session.headers["Authorization"] = "Token ..."
 
-response = session.post(url, json={"field": "file", "filename": path})
+size = os.path.getsize(path)
+response = session.post(url, json={"field": "file", "filename": path, "size": size})
 response.raise_for_status()
 upload = response.json()
 upload_url = f"{url}{upload['upload_id']}/"
 offset = upload["offset"]
 
 with open(path, "rb") as file:
-    while offset < os.path.getsize(path):
+    while offset < size:
         file.seek(offset)
         response = session.put(
             upload_url,
@@ -83,6 +84,8 @@ response.raise_for_status()
 If `Upload-Offset` is wrong, nothing is written. You get a `409` with the correct `offset`, so continue from there.
 
 A `409` without an `offset` means another request is using the upload. Try again later.
+
+If the file is incomplete, step 3 returns a `409` with the current `offset`. Send the rest and try again.
 
 If step 3 returns a `400`, fix the fields and send it again. The file is kept.
 
@@ -107,7 +110,6 @@ Give that throttle its own `scope`, so chunks are counted separately.
 
 ## Limits
 
-- The server does not know the full file size. Check that the final `offset` equals the file size before completing.
 - There is no maximum upload size.
 - If the response to step 3 is lost, the object may already exist. Sending step 3 again then returns a `404`.
 - The system may clean its temp folder and delete paused uploads. Set `BATCH_UPLOAD_TEMP_DIR` to avoid this.

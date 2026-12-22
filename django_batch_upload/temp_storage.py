@@ -27,6 +27,14 @@ class OffsetMismatch(Exception):
         self.current_offset = current_offset
 
 
+class ChunkTooLarge(Exception):
+    pass
+
+
+class IncompleteUpload(OffsetMismatch):
+    pass
+
+
 class AssembledFile(UploadedFile):
     def __init__(self, file, path, filename, size):
         super().__init__(
@@ -69,11 +77,13 @@ def get_current_size(temp_id):
     return get_temp_path(temp_id).stat().st_size
 
 
-def append_chunk(temp_id, stream, expected_offset):
+def append_chunk(temp_id, stream, expected_offset, chunk_size, total_size):
     with open_locked(temp_id) as temp_file:
         current_offset = temp_file.seek(0, os.SEEK_END)
         if current_offset != expected_offset:
             raise OffsetMismatch(current_offset)
+        if current_offset + chunk_size > total_size:
+            raise ChunkTooLarge()
 
         block = stream.read(BLOCK_SIZE)
         while block:
@@ -84,14 +94,18 @@ def append_chunk(temp_id, stream, expected_offset):
 
 
 @contextmanager
-def open_assembled_file(temp_id, filename):
+def open_assembled_file(temp_id, filename, total_size):
     path = get_temp_path(temp_id)
     with open_locked(temp_id), path.open("rb") as readable_file:
+        current_size = get_current_size(temp_id)
+        if current_size != total_size:
+            raise IncompleteUpload(current_size)
+
         yield AssembledFile(
             file=readable_file,
             path=path,
             filename=filename,
-            size=get_current_size(temp_id),
+            size=current_size,
         )
 
 
