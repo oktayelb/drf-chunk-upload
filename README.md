@@ -112,45 +112,28 @@ All settings are optional. They go in your Django settings file.
 | `CHUNK_UPLOAD_TEMP_DIR` | `drf_chunk_upload` in the system temp folder | Folder for unfinished uploads |
 | `CHUNK_UPLOAD_MAX_SIZE` | `None` (no limit) | Largest allowed file, in bytes |
 | `CHUNK_UPLOAD_REQUIRE_SIZE` | `True` | Whether clients must send `size` at start |
-| `CHUNK_UPLOAD_EXPIRE_SECONDS` | `604800` (7 days) | Idle time after which the cleanup command deletes an upload |
 
 In production, use a private temp folder and set a maximum size. If you run several servers, they must share the folder.
 
 Set `CHUNK_UPLOAD_REQUIRE_SIZE = False` only if clients send data of unknown size, such as a live recording. Without `size`, the server cannot tell if a file is incomplete.
 
-### Limits per viewset
-
-`max_upload_size` replaces `CHUNK_UPLOAD_MAX_SIZE` for one viewset. For a limit that depends on the user, override `get_max_upload_size()`.
+For a different maximum per viewset or user, override `get_max_upload_size()`:
 
 ```python
 class AvatarViewSet(ChunkedUploadMixin, ModelViewSet):
-    max_upload_size = 5 * 1024 * 1024
+    def get_max_upload_size(self):
+        return 5 * 1024 * 1024
 ```
 
-### Cleaning up
+## Throttling
 
-Add `"drf_chunk_upload"` to `INSTALLED_APPS` and run this command regularly, for example with cron:
-
-```
-python manage.py clean_chunk_uploads
-```
-
-### Throttling
-
-Chunks do not count towards the throttles of your viewset. Starting and completing do. To limit chunks separately, set `chunk_throttle_classes`:
-
-```python
-class DocumentViewSet(ChunkedUploadMixin, ModelViewSet):
-    chunk_throttle_classes = [ChunkRateThrottle]
-```
-
-Give that throttle its own `scope`, so chunks are counted separately.
+Chunks do not count towards the throttles of your viewset. Starting and completing do. To throttle chunks too, override `get_throttles()` and check `self.is_chunk_request`.
 
 ## Limits
 
 - If the response to step 3 is lost, the object may already exist. Sending step 3 again then returns a `404`.
 - The system may clean its temp folder and delete paused uploads. Set `CHUNK_UPLOAD_TEMP_DIR` to avoid this.
-- Abandoned uploads stay on disk until you run the cleanup command.
+- Abandoned uploads stay in the temp folder. Delete old files from it regularly, for example with cron.
 - Completing calls `perform_create` or `perform_update`, not a custom `create()` or `update()`.
 - If saving fails after the file has moved to storage, start the upload again.
 - If your viewset sets `http_method_names`, include `put`.
