@@ -25,7 +25,7 @@ class DocumentViewSet(ChunkedUploadMixin, ModelViewSet):
     serializer_class = DocumentSerializer
 ```
 
-A DRF router adds the upload endpoints. They use the same permissions as `create`.
+A DRF router adds the upload endpoints. Uploading a new file uses the same permissions as `create`.
 
 ## Uploading a file
 
@@ -78,6 +78,18 @@ with open(path, "rb") as file:
 response = session.post(f"{upload_url}complete/", json={"title": "My video"})
 response.raise_for_status()
 ```
+
+### Replacing a file
+
+To replace the file of an existing object, use the same three steps under its URL:
+
+- `POST /documents/{id}/upload/`
+- `PUT /documents/{id}/upload/{upload_id}/`
+- `POST /documents/{id}/upload/{upload_id}/complete/`
+
+This works like a normal `PATCH`: it uses the same permissions, and fields you do not send keep their values. The old file stays in use until the last step, and Django does not delete it from storage afterwards.
+
+These URLs exist only if your viewset supports `PATCH`.
 
 ### Resuming
 
@@ -139,7 +151,7 @@ Give that throttle its own `scope`, so chunks are counted separately.
 - If the response to step 3 is lost, the object may already exist. Sending step 3 again then returns a `404`.
 - The system may clean its temp folder and delete paused uploads. Set `CHUNK_UPLOAD_TEMP_DIR` to avoid this.
 - Abandoned uploads stay on disk until you run the cleanup command.
-- Completing calls `perform_create`, not a custom `create()`.
+- Completing calls `perform_create` or `perform_update`, not a custom `create()` or `update()`.
 - If saving fails after the file has moved to storage, start the upload again.
 - If your viewset sets `http_method_names`, include `put`.
 - Anyone who has the id of an anonymous upload can use it, unless they are logged in.

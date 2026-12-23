@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added: chunked uploads can replace the file of an existing object.
 - Changed: the package is now `drf-chunk-upload`, imported as `drf_chunk_upload`. Settings start with `CHUNK_UPLOAD_` instead of `BATCH_UPLOAD_`.
 - Added: `CHUNK_UPLOAD_MAX_SIZE` setting and `max_upload_size` on viewsets.
 - Added: `CHUNK_UPLOAD_REQUIRE_SIZE` setting to accept uploads of unknown size.
