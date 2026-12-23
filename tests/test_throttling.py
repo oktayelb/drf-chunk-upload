@@ -33,15 +33,3 @@ class ViewSetThrottleTests(ThrottlingTestCase):
 
         self.assertEqual(self.start().status_code, 429)
         self.assertEqual(self.complete(upload_id, {}).status_code, 429)
-
-
-class ChunkThrottleTests(ThrottlingTestCase):
-    basename = "throttled-chunks"
-
-    def test_chunks_have_their_own_limit(self):
-        upload_id = self.start_and_get_id()
-
-        statuses = self.send_single_byte_chunks(upload_id, 4)
-
-        self.assertEqual(statuses, [200, 200, 200, 429])
-        self.assertEqual(self.start().status_code, 201)

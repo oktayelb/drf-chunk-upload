@@ -28,5 +28,5 @@ Repository = "https://github.com/oktayelb/drf-chunk-upload"
 Issues = "https://github.com/oktayelb/drf-chunk-upload/issues"
 Changelog = "https://github.com/oktayelb/drf-chunk-upload/blob/main/CHANGELOG.md"
 
-[tool.setuptools.packages.find]
-include = ["drf_chunk_upload*"]
+[tool.setuptools]
+packages = ["drf_chunk_upload"]

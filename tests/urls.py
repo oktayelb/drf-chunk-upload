@@ -18,9 +18,6 @@ router.register(
     "unlimited-filename", views.UnlimitedFilenameViewSet, basename="unlimited-filename"
 )
 router.register("throttled", views.ThrottledViewSet, basename="throttled")
-router.register(
-    "throttled-chunks", views.ThrottledChunksViewSet, basename="throttled-chunks"
-)
 router.register("small-upload", views.SmallUploadViewSet, basename="small-upload")
 router.register("owner-only", views.OwnerOnlyViewSet, basename="owner-only")
 router.register("create-only", views.CreateOnlyViewSet, basename="create-only")

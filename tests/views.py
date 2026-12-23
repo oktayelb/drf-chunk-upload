@@ -59,7 +59,9 @@ class OwnedDocumentViewSet(ChunkedUploadMixin, ModelViewSet):
 class SmallUploadViewSet(ChunkedUploadMixin, ModelViewSet):
     queryset = Document.objects.all()
     serializer_class = DocumentSerializer
-    max_upload_size = 5
+
+    def get_max_upload_size(self):
+        return 5
 
 
 class TwoRequestsThrottle(AnonRateThrottle):
@@ -67,19 +69,10 @@ class TwoRequestsThrottle(AnonRateThrottle):
     rate = "2/day"
 
 
-class ThreeChunksThrottle(AnonRateThrottle):
-    scope = "chunks"
-    rate = "3/day"
-
-
 class ThrottledViewSet(ChunkedUploadMixin, ModelViewSet):
     queryset = Document.objects.all()
     serializer_class = DocumentSerializer
     throttle_classes = [TwoRequestsThrottle]
-
-
-class ThrottledChunksViewSet(ThrottledViewSet):
-    chunk_throttle_classes = [ThreeChunksThrottle]
 
 
 class OwnerCanPatch(BasePermission):

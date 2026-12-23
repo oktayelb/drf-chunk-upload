@@ -1,7 +1,5 @@
 import mimetypes
 import os
-import re
-import time
 import uuid
 from contextlib import contextmanager
 
@@ -12,7 +10,6 @@ from drf_chunk_upload.upload_settings import get_temp_directory
 
 BLOCK_SIZE = 64 * 1024
 DEFAULT_CONTENT_TYPE = "application/octet-stream"
-TEMP_ID_PATTERN = re.compile("[0-9a-f]{32}")
 
 
 class TempFileMissing(FileNotFoundError):
@@ -108,31 +105,6 @@ def open_assembled_file(temp_id, filename, total_size):
 
 def delete_temp_file(temp_id):
     get_temp_path(temp_id).unlink(missing_ok=True)
-
-
-def delete_expired_temp_files(expire_seconds):
-    directory = get_temp_directory()
-    if not directory.exists():
-        return 0
-
-    deleted_count = 0
-    for path in directory.iterdir():
-        is_upload = TEMP_ID_PATTERN.fullmatch(path.name) is not None
-        if is_upload and delete_if_expired(path.name, expire_seconds):
-            deleted_count += 1
-    return deleted_count
-
-
-def delete_if_expired(temp_id, expire_seconds):
-    try:
-        with open_locked(temp_id):
-            last_change = get_temp_path(temp_id).stat().st_mtime
-            is_expired = time.time() - last_change > expire_seconds
-            if is_expired:
-                delete_temp_file(temp_id)
-            return is_expired
-    except (TempFileMissing, UploadLocked):
-        return False
 
 
 @contextmanager

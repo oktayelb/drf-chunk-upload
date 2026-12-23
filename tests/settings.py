@@ -5,7 +5,6 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "rest_framework",
-    "drf_chunk_upload",
     "tests",
 ]
 

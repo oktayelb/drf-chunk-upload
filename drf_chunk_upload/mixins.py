@@ -19,8 +19,6 @@ COMPLETE_PATH = "upload/(?P<upload_id>[^/.]+)/complete"
 
 
 class ChunkedUploadMixin:
-    chunk_throttle_classes = []
-    max_upload_size = None
     is_chunk_request = False
     chunked_upload_permission_method = None
 
@@ -61,12 +59,10 @@ class ChunkedUploadMixin:
 
     def get_throttles(self):
         if self.is_chunk_request:
-            return [throttle_class() for throttle_class in self.chunk_throttle_classes]
+            return []
         return super().get_throttles()
 
     def get_max_upload_size(self):
-        if self.max_upload_size is not None:
-            return self.max_upload_size
         return get_max_size()
 
     @action(detail=False, methods=["post"], url_path=START_PATH, url_name="upload")
