@@ -5,15 +5,15 @@ import time
 from django.core.management import call_command
 from django.test import SimpleTestCase, override_settings
 
-from django_batch_upload import temp_storage
+from drf_chunk_upload import temp_storage
 from tests.temporary_directories import TemporaryDirectoriesMixin
 
 
-@override_settings(BATCH_UPLOAD_EXPIRE_SECONDS=60)
-class CleanBatchUploadsTests(TemporaryDirectoriesMixin, SimpleTestCase):
+@override_settings(CHUNK_UPLOAD_EXPIRE_SECONDS=60)
+class CleanChunkUploadsTests(TemporaryDirectoriesMixin, SimpleTestCase):
     def clean(self):
         output = io.StringIO()
-        call_command("clean_batch_uploads", stdout=output)
+        call_command("clean_chunk_uploads", stdout=output)
         return output.getvalue().strip()
 
     def make_old(self, path):

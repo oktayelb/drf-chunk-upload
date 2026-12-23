@@ -2,7 +2,7 @@ from rest_framework.permissions import AllowAny, DjangoModelPermissions, IsAdmin
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.viewsets import ModelViewSet
 
-from django_batch_upload import ChunkedUploadMixin
+from drf_chunk_upload import ChunkedUploadMixin
 from tests.models import Document
 from tests.serializers import (
     DocumentSerializer,

@@ -6,7 +6,7 @@ from pathlib import Path
 from django.conf import settings
 from django.test import SimpleTestCase, override_settings
 
-from django_batch_upload import temp_storage
+from drf_chunk_upload import temp_storage
 from tests.temporary_directories import TemporaryDirectoriesMixin
 
 
@@ -59,7 +59,7 @@ class TempDirectoryTests(TemporaryDirectoriesMixin, SimpleTestCase):
     def test_setting_is_read_at_call_time(self):
         other_directory = self.upload_directory.parent / "other"
 
-        with override_settings(BATCH_UPLOAD_TEMP_DIR=str(other_directory)):
+        with override_settings(CHUNK_UPLOAD_TEMP_DIR=str(other_directory)):
             temp_id = temp_storage.create_temp_file()
 
         self.assertTrue((other_directory / temp_id).exists())
@@ -67,11 +67,11 @@ class TempDirectoryTests(TemporaryDirectoriesMixin, SimpleTestCase):
 
     def test_default_directory_is_used_without_the_setting(self):
         with override_settings():
-            del settings.BATCH_UPLOAD_TEMP_DIR
+            del settings.CHUNK_UPLOAD_TEMP_DIR
             directory = temp_storage.get_temp_directory()
 
         self.assertEqual(
-            directory, Path(tempfile.gettempdir()) / "django_batch_upload"
+            directory, Path(tempfile.gettempdir()) / "drf_chunk_upload"
         )
 
 

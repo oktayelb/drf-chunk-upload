@@ -7,15 +7,15 @@ from rest_framework.exceptions import APIException, NotFound
 from rest_framework.request import clone_request
 from rest_framework.response import Response
 
-from django_batch_upload import temp_storage
-from django_batch_upload.parsers import OctetStreamParser
-from django_batch_upload.serializers import StartUploadSerializer
-from django_batch_upload.upload_id import (
+from drf_chunk_upload import temp_storage
+from drf_chunk_upload.parsers import OctetStreamParser
+from drf_chunk_upload.serializers import StartUploadSerializer
+from drf_chunk_upload.upload_id import (
     InvalidUploadId,
     create_upload_id,
     read_upload_id,
 )
-from django_batch_upload.upload_settings import get_max_size
+from drf_chunk_upload.upload_settings import get_max_size
 
 
 UPLOAD_ACTIONS = ["start_upload", "upload_chunk", "complete_upload"]

@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from django.core.files import locks
 from django.core.files.uploadedfile import UploadedFile
 
-from django_batch_upload.upload_settings import get_temp_directory
+from drf_chunk_upload.upload_settings import get_temp_directory
 
 BLOCK_SIZE = 64 * 1024
 DEFAULT_CONTENT_TYPE = "application/octet-stream"

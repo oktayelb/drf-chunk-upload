@@ -2,7 +2,7 @@ from django.core.exceptions import SuspiciousFileOperation
 from django.utils.text import get_valid_filename
 from rest_framework import serializers
 
-from django_batch_upload.upload_settings import is_size_required
+from drf_chunk_upload.upload_settings import is_size_required
 
 FILESYSTEM_NAME_LIMIT = 255
 SPACE_FOR_STORAGE_SUFFIX = 15

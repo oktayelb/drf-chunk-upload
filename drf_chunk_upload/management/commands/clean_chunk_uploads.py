@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand
 
-from django_batch_upload import temp_storage
-from django_batch_upload.upload_settings import get_expire_seconds
+from drf_chunk_upload import temp_storage
+from drf_chunk_upload.upload_settings import get_expire_seconds
 
 
 class Command(BaseCommand):

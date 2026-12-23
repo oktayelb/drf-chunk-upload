@@ -1,6 +1,6 @@
 from django.core import signing
 
-SALT = "django_batch_upload.upload_id"
+SALT = "drf_chunk_upload.upload_id"
 
 
 class InvalidUploadId(Exception):

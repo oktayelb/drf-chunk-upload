@@ -1,5 +1,5 @@
-from django_batch_upload.serializers import MAX_FILENAME_BYTES
-from django_batch_upload.upload_id import read_upload_id
+from drf_chunk_upload.serializers import MAX_FILENAME_BYTES
+from drf_chunk_upload.upload_id import read_upload_id
 from tests.models import Document
 from tests.upload_api import UploadAPITestCase
 

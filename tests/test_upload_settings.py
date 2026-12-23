@@ -4,7 +4,7 @@ from tests.models import Document
 from tests.upload_api import UploadAPITestCase
 
 
-@override_settings(BATCH_UPLOAD_MAX_SIZE=10)
+@override_settings(CHUNK_UPLOAD_MAX_SIZE=10)
 class MaxSizeTests(UploadAPITestCase):
     def test_size_at_the_limit_is_accepted(self):
         self.assertEqual(self.start(size=10).status_code, 201)
@@ -17,7 +17,7 @@ class MaxSizeTests(UploadAPITestCase):
         self.assertFalse(self.upload_directory.exists())
 
 
-@override_settings(BATCH_UPLOAD_MAX_SIZE=10)
+@override_settings(CHUNK_UPLOAD_MAX_SIZE=10)
 class ViewSetMaxSizeTests(UploadAPITestCase):
     basename = "small-upload"
 
@@ -26,7 +26,7 @@ class ViewSetMaxSizeTests(UploadAPITestCase):
         self.assertEqual(self.start(size=6).status_code, 400)
 
 
-@override_settings(BATCH_UPLOAD_REQUIRE_SIZE=False)
+@override_settings(CHUNK_UPLOAD_REQUIRE_SIZE=False)
 class OptionalSizeTests(UploadAPITestCase):
     def start_without_size(self):
         response = self.client.post(
@@ -48,7 +48,7 @@ class OptionalSizeTests(UploadAPITestCase):
         with Document.objects.get().file.open() as stored_file:
             self.assertEqual(stored_file.read(), b"hello world")
 
-    @override_settings(BATCH_UPLOAD_MAX_SIZE=10)
+    @override_settings(CHUNK_UPLOAD_MAX_SIZE=10)
     def test_maximum_still_applies_to_an_unknown_size(self):
         upload_id = self.start_without_size()
 

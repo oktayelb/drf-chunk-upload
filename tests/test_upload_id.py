@@ -2,7 +2,7 @@ from django.contrib.auth.models import AnonymousUser, User
 from django.core import signing
 from django.test import SimpleTestCase
 
-from django_batch_upload.upload_id import (
+from drf_chunk_upload.upload_id import (
     InvalidUploadId,
     create_upload_id,
     read_upload_id,

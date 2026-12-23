@@ -1,4 +1,4 @@
-# django-batch-upload
+# drf-chunk-upload
 
 Upload big files in chunks with Django REST Framework.
 
@@ -7,7 +7,7 @@ Add one mixin to your viewset. Your models stay the same. It works with `FileFie
 ## Install
 
 ```
-pip install git+https://github.com/oktayelb/drf-chunk-upoad.git
+pip install git+https://github.com/oktayelb/drf-chunk-upload.git
 ```
 
 Requires Python 3.10+, Django 4.2+ and DRF 3.14+.
@@ -17,7 +17,7 @@ Requires Python 3.10+, Django 4.2+ and DRF 3.14+.
 Put the mixin before the DRF base class:
 
 ```python
-from django_batch_upload import ChunkedUploadMixin
+from drf_chunk_upload import ChunkedUploadMixin
 from rest_framework.viewsets import ModelViewSet
 
 class DocumentViewSet(ChunkedUploadMixin, ModelViewSet):
@@ -97,18 +97,18 @@ All settings are optional. They go in your Django settings file.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `BATCH_UPLOAD_TEMP_DIR` | `django_batch_upload` in the system temp folder | Folder for unfinished uploads |
-| `BATCH_UPLOAD_MAX_SIZE` | `None` (no limit) | Largest allowed file, in bytes |
-| `BATCH_UPLOAD_REQUIRE_SIZE` | `True` | Whether clients must send `size` at start |
-| `BATCH_UPLOAD_EXPIRE_SECONDS` | `604800` (7 days) | Idle time after which the cleanup command deletes an upload |
+| `CHUNK_UPLOAD_TEMP_DIR` | `drf_chunk_upload` in the system temp folder | Folder for unfinished uploads |
+| `CHUNK_UPLOAD_MAX_SIZE` | `None` (no limit) | Largest allowed file, in bytes |
+| `CHUNK_UPLOAD_REQUIRE_SIZE` | `True` | Whether clients must send `size` at start |
+| `CHUNK_UPLOAD_EXPIRE_SECONDS` | `604800` (7 days) | Idle time after which the cleanup command deletes an upload |
 
 In production, use a private temp folder and set a maximum size. If you run several servers, they must share the folder.
 
-Set `BATCH_UPLOAD_REQUIRE_SIZE = False` only if clients send data of unknown size, such as a live recording. Without `size`, the server cannot tell if a file is incomplete.
+Set `CHUNK_UPLOAD_REQUIRE_SIZE = False` only if clients send data of unknown size, such as a live recording. Without `size`, the server cannot tell if a file is incomplete.
 
 ### Limits per viewset
 
-`max_upload_size` replaces `BATCH_UPLOAD_MAX_SIZE` for one viewset. For a limit that depends on the user, override `get_max_upload_size()`.
+`max_upload_size` replaces `CHUNK_UPLOAD_MAX_SIZE` for one viewset. For a limit that depends on the user, override `get_max_upload_size()`.
 
 ```python
 class AvatarViewSet(ChunkedUploadMixin, ModelViewSet):
@@ -117,10 +117,10 @@ class AvatarViewSet(ChunkedUploadMixin, ModelViewSet):
 
 ### Cleaning up
 
-Add `"django_batch_upload"` to `INSTALLED_APPS` and run this command regularly, for example with cron:
+Add `"drf_chunk_upload"` to `INSTALLED_APPS` and run this command regularly, for example with cron:
 
 ```
-python manage.py clean_batch_uploads
+python manage.py clean_chunk_uploads
 ```
 
 ### Throttling
@@ -137,7 +137,7 @@ Give that throttle its own `scope`, so chunks are counted separately.
 ## Limits
 
 - If the response to step 3 is lost, the object may already exist. Sending step 3 again then returns a `404`.
-- The system may clean its temp folder and delete paused uploads. Set `BATCH_UPLOAD_TEMP_DIR` to avoid this.
+- The system may clean its temp folder and delete paused uploads. Set `CHUNK_UPLOAD_TEMP_DIR` to avoid this.
 - Abandoned uploads stay on disk until you run the cleanup command.
 - Completing calls `perform_create`, not a custom `create()`.
 - If saving fails after the file has moved to storage, start the upload again.

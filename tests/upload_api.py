@@ -1,8 +1,8 @@
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
-from django_batch_upload import temp_storage
-from django_batch_upload.upload_id import read_upload_id
+from drf_chunk_upload import temp_storage
+from drf_chunk_upload.upload_id import read_upload_id
 from tests.temporary_directories import TemporaryDirectoriesMixin
 
 

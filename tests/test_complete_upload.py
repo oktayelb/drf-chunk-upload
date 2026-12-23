@@ -4,7 +4,7 @@ from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from django.core.files.storage import InMemoryStorage
 
-from django_batch_upload import temp_storage
+from drf_chunk_upload import temp_storage
 from tests.models import Document
 from tests.upload_api import UploadAPITestCase
 from tests.views import DocumentViewSet
