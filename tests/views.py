@@ -23,14 +23,11 @@ class DocumentViewSet(ChunkedUploadMixin, ModelViewSet):
     serializer_class = DocumentSerializer
 
 
-class ReadOnlyFileViewSet(ChunkedUploadMixin, ModelViewSet):
-    queryset = Document.objects.all()
+class ReadOnlyFileViewSet(DocumentViewSet):
     serializer_class = ReadOnlyFileSerializer
 
 
-class ActionBranchingViewSet(ChunkedUploadMixin, ModelViewSet):
-    queryset = Document.objects.all()
-
+class ActionBranchingViewSet(DocumentViewSet):
     def get_permissions(self):
         if self.action == "create":
             return [IsAdminUser()]
@@ -42,24 +39,16 @@ class ActionBranchingViewSet(ChunkedUploadMixin, ModelViewSet):
         return TitleOnlySerializer
 
 
-class ModelPermissionsViewSet(ChunkedUploadMixin, ModelViewSet):
-    queryset = Document.objects.all()
-    serializer_class = DocumentSerializer
+class ModelPermissionsViewSet(DocumentViewSet):
     permission_classes = [DjangoModelPermissions]
 
 
-class OwnedDocumentViewSet(ChunkedUploadMixin, ModelViewSet):
-    queryset = Document.objects.all()
-    serializer_class = DocumentSerializer
-
+class OwnedDocumentViewSet(DocumentViewSet):
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
 
 
-class SmallUploadViewSet(ChunkedUploadMixin, ModelViewSet):
-    queryset = Document.objects.all()
-    serializer_class = DocumentSerializer
-
+class SmallUploadViewSet(DocumentViewSet):
     def get_max_upload_size(self):
         return 5
 
@@ -69,9 +58,7 @@ class TwoRequestsThrottle(AnonRateThrottle):
     rate = "2/day"
 
 
-class ThrottledViewSet(ChunkedUploadMixin, ModelViewSet):
-    queryset = Document.objects.all()
-    serializer_class = DocumentSerializer
+class ThrottledViewSet(DocumentViewSet):
     throttle_classes = [TwoRequestsThrottle]
 
 
@@ -80,9 +67,7 @@ class OwnerCanPatch(BasePermission):
         return request.method == "PATCH" and document.owner == request.user
 
 
-class OwnerOnlyViewSet(ChunkedUploadMixin, ModelViewSet):
-    queryset = Document.objects.all()
-    serializer_class = DocumentSerializer
+class OwnerOnlyViewSet(DocumentViewSet):
     permission_classes = [OwnerCanPatch]
 
 
@@ -96,12 +81,9 @@ class ReadOnlyViewSet(ChunkedUploadMixin, ReadOnlyModelViewSet):
     serializer_class = DocumentSerializer
 
 
-class WithoutPatchViewSet(ChunkedUploadMixin, ModelViewSet):
-    queryset = Document.objects.all()
-    serializer_class = DocumentSerializer
+class WithoutPatchViewSet(DocumentViewSet):
     http_method_names = ["get", "post", "put"]
 
 
-class UnlimitedFilenameViewSet(ChunkedUploadMixin, ModelViewSet):
-    queryset = Document.objects.all()
+class UnlimitedFilenameViewSet(DocumentViewSet):
     serializer_class = UnlimitedFilenameSerializer
