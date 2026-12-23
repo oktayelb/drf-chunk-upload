@@ -1,16 +1,18 @@
 import mimetypes
 import os
-import tempfile
+import re
+import time
 import uuid
 from contextlib import contextmanager
-from pathlib import Path
 
-from django.conf import settings
 from django.core.files import locks
 from django.core.files.uploadedfile import UploadedFile
 
+from django_batch_upload.upload_settings import get_temp_directory
+
 BLOCK_SIZE = 64 * 1024
 DEFAULT_CONTENT_TYPE = "application/octet-stream"
+TEMP_ID_PATTERN = re.compile("[0-9a-f]{32}")
 
 
 class TempFileMissing(FileNotFoundError):
@@ -57,11 +59,6 @@ def guess_content_type(filename):
     return content_type
 
 
-def get_temp_directory():
-    default_directory = Path(tempfile.gettempdir()) / "django_batch_upload"
-    return Path(getattr(settings, "BATCH_UPLOAD_TEMP_DIR", default_directory))
-
-
 def get_temp_path(temp_id):
     return get_temp_directory() / temp_id
 
@@ -77,12 +74,12 @@ def get_current_size(temp_id):
     return get_temp_path(temp_id).stat().st_size
 
 
-def append_chunk(temp_id, stream, expected_offset, chunk_size, total_size):
+def append_chunk(temp_id, stream, expected_offset, chunk_size, size_limit):
     with open_locked(temp_id) as temp_file:
         current_offset = temp_file.seek(0, os.SEEK_END)
         if current_offset != expected_offset:
             raise OffsetMismatch(current_offset)
-        if current_offset + chunk_size > total_size:
+        if size_limit is not None and current_offset + chunk_size > size_limit:
             raise ChunkTooLarge()
 
         block = stream.read(BLOCK_SIZE)
@@ -98,7 +95,7 @@ def open_assembled_file(temp_id, filename, total_size):
     path = get_temp_path(temp_id)
     with open_locked(temp_id), path.open("rb") as readable_file:
         current_size = get_current_size(temp_id)
-        if current_size != total_size:
+        if total_size is not None and current_size != total_size:
             raise IncompleteUpload(current_size)
 
         yield AssembledFile(
@@ -111,6 +108,31 @@ def open_assembled_file(temp_id, filename, total_size):
 
 def delete_temp_file(temp_id):
     get_temp_path(temp_id).unlink(missing_ok=True)
+
+
+def delete_expired_temp_files(expire_seconds):
+    directory = get_temp_directory()
+    if not directory.exists():
+        return 0
+
+    deleted_count = 0
+    for path in directory.iterdir():
+        is_upload = TEMP_ID_PATTERN.fullmatch(path.name) is not None
+        if is_upload and delete_if_expired(path.name, expire_seconds):
+            deleted_count += 1
+    return deleted_count
+
+
+def delete_if_expired(temp_id, expire_seconds):
+    try:
+        with open_locked(temp_id):
+            last_change = get_temp_path(temp_id).stat().st_mtime
+            is_expired = time.time() - last_change > expire_seconds
+            if is_expired:
+                delete_temp_file(temp_id)
+            return is_expired
+    except (TempFileMissing, UploadLocked):
+        return False
 
 
 @contextmanager

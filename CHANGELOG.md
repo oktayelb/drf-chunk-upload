@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added: `BATCH_UPLOAD_MAX_SIZE` setting and `max_upload_size` on viewsets.
+- Added: `BATCH_UPLOAD_REQUIRE_SIZE` setting to accept uploads of unknown size.
+- Added: `clean_batch_uploads` command and `BATCH_UPLOAD_EXPIRE_SECONDS` setting.
 - Changed: starting an upload now requires `size`. Incomplete files can no longer be completed.
 - Changed: chunks no longer count towards the throttles of the viewset. Use `chunk_throttle_classes` to limit them.
 - Fixed: simultaneous complete requests could create duplicate objects when the storage closes the file while saving.

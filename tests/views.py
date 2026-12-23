@@ -50,6 +50,12 @@ class OwnedDocumentViewSet(ChunkedUploadMixin, ModelViewSet):
         serializer.save(owner=self.request.user)
 
 
+class SmallUploadViewSet(ChunkedUploadMixin, ModelViewSet):
+    queryset = Document.objects.all()
+    serializer_class = DocumentSerializer
+    max_upload_size = 5
+
+
 class TwoRequestsThrottle(AnonRateThrottle):
     scope = "requests"
     rate = "2/day"

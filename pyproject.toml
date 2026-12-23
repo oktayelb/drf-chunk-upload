@@ -28,5 +28,5 @@ Repository = "https://github.com/oktayelb/drf-chunk-upoad"
 Issues = "https://github.com/oktayelb/drf-chunk-upoad/issues"
 Changelog = "https://github.com/oktayelb/drf-chunk-upoad/blob/main/CHANGELOG.md"
 
-[tool.setuptools]
-packages = ["django_batch_upload"]
+[tool.setuptools.packages.find]
+include = ["django_batch_upload*"]

@@ -15,6 +15,7 @@ from django_batch_upload.upload_id import (
     create_upload_id,
     read_upload_id,
 )
+from django_batch_upload.upload_settings import get_max_size
 
 
 UPLOAD_ACTIONS = ["start_upload", "upload_chunk", "complete_upload"]
@@ -34,6 +35,7 @@ class UploadInUse(APIException):
 
 class ChunkedUploadMixin:
     chunk_throttle_classes = []
+    max_upload_size = None
     is_chunked_upload = False
     is_chunk_request = False
 
@@ -55,16 +57,22 @@ class ChunkedUploadMixin:
             return [throttle_class() for throttle_class in self.chunk_throttle_classes]
         return super().get_throttles()
 
+    def get_max_upload_size(self):
+        if self.max_upload_size is not None:
+            return self.max_upload_size
+        return get_max_size()
+
     @action(detail=False, methods=["post"], url_path="upload", url_name="upload")
     def start_upload(self, request, *args, **kwargs):
         start_serializer = StartUploadSerializer(data=request.data)
         start_serializer.is_valid(raise_exception=True)
         field = start_serializer.validated_data["field"]
         filename = start_serializer.validated_data["filename"]
-        size = start_serializer.validated_data["size"]
+        size = start_serializer.validated_data.get("size")
         serializer = self.get_serializer()
         check_upload_field(serializer, field)
         check_filename_length(filename, serializer.fields[field].max_length)
+        check_upload_size(size, self.get_max_upload_size())
 
         temp_id = temp_storage.create_temp_file()
         upload_id = create_upload_id(temp_id, field, filename, size, request.user)
@@ -86,6 +94,9 @@ class ChunkedUploadMixin:
         expected_offset = get_upload_offset(request)
         chunk_size = get_chunk_size(request)
         chunk = get_chunk_stream(request)
+        size_limit = upload["size"]
+        if size_limit is None:
+            size_limit = self.get_max_upload_size()
 
         try:
             new_offset = temp_storage.append_chunk(
@@ -93,7 +104,7 @@ class ChunkedUploadMixin:
                 chunk,
                 expected_offset,
                 chunk_size,
-                upload["size"],
+                size_limit,
             )
         except temp_storage.TempFileMissing:
             raise NotFound()
@@ -103,7 +114,7 @@ class ChunkedUploadMixin:
             return create_offset_conflict_response(str(error), error.current_offset)
         except temp_storage.ChunkTooLarge:
             raise serializers.ValidationError(
-                {"detail": "The chunk goes past the declared file size."}
+                {"detail": "The chunk goes past the allowed file size."}
             )
 
         return Response({"offset": new_offset})
@@ -203,6 +214,13 @@ def check_filename_length(filename, max_length):
     if max_length is not None and len(filename) > max_length:
         raise serializers.ValidationError(
             {"filename": [f"The filename must have at most {max_length} characters."]}
+        )
+
+
+def check_upload_size(size, max_size):
+    if size is not None and max_size is not None and size > max_size:
+        raise serializers.ValidationError(
+            {"size": [f"The file must have at most {max_size} bytes."]}
         )
 
 

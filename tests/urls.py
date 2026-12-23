@@ -21,5 +21,6 @@ router.register("throttled", views.ThrottledViewSet, basename="throttled")
 router.register(
     "throttled-chunks", views.ThrottledChunksViewSet, basename="throttled-chunks"
 )
+router.register("small-upload", views.SmallUploadViewSet, basename="small-upload")
 
 urlpatterns = router.urls

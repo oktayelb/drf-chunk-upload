@@ -93,9 +93,35 @@ To resume after a pause, keep the `upload_id`. Send an empty chunk with `Content
 
 ## Settings
 
-`BATCH_UPLOAD_TEMP_DIR` is the folder for unfinished uploads. The default is `django_batch_upload` in the system temp folder.
+All settings are optional. They go in your Django settings file.
 
-In production, use a private folder. If you run several servers, they must share it.
+| Setting | Default | Meaning |
+|---|---|---|
+| `BATCH_UPLOAD_TEMP_DIR` | `django_batch_upload` in the system temp folder | Folder for unfinished uploads |
+| `BATCH_UPLOAD_MAX_SIZE` | `None` (no limit) | Largest allowed file, in bytes |
+| `BATCH_UPLOAD_REQUIRE_SIZE` | `True` | Whether clients must send `size` at start |
+| `BATCH_UPLOAD_EXPIRE_SECONDS` | `604800` (7 days) | Idle time after which the cleanup command deletes an upload |
+
+In production, use a private temp folder and set a maximum size. If you run several servers, they must share the folder.
+
+Set `BATCH_UPLOAD_REQUIRE_SIZE = False` only if clients send data of unknown size, such as a live recording. Without `size`, the server cannot tell if a file is incomplete.
+
+### Limits per viewset
+
+`max_upload_size` replaces `BATCH_UPLOAD_MAX_SIZE` for one viewset. For a limit that depends on the user, override `get_max_upload_size()`.
+
+```python
+class AvatarViewSet(ChunkedUploadMixin, ModelViewSet):
+    max_upload_size = 5 * 1024 * 1024
+```
+
+### Cleaning up
+
+Add `"django_batch_upload"` to `INSTALLED_APPS` and run this command regularly, for example with cron:
+
+```
+python manage.py clean_batch_uploads
+```
 
 ### Throttling
 
@@ -110,10 +136,9 @@ Give that throttle its own `scope`, so chunks are counted separately.
 
 ## Limits
 
-- There is no maximum upload size.
 - If the response to step 3 is lost, the object may already exist. Sending step 3 again then returns a `404`.
 - The system may clean its temp folder and delete paused uploads. Set `BATCH_UPLOAD_TEMP_DIR` to avoid this.
-- Abandoned uploads are not deleted.
+- Abandoned uploads stay on disk until you run the cleanup command.
 - Completing calls `perform_create`, not a custom `create()`.
 - If saving fails after the file has moved to storage, start the upload again.
 - If your viewset sets `http_method_names`, include `put`.
