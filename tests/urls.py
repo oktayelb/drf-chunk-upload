@@ -22,5 +22,9 @@ router.register(
     "throttled-chunks", views.ThrottledChunksViewSet, basename="throttled-chunks"
 )
 router.register("small-upload", views.SmallUploadViewSet, basename="small-upload")
+router.register("owner-only", views.OwnerOnlyViewSet, basename="owner-only")
+router.register("create-only", views.CreateOnlyViewSet, basename="create-only")
+router.register("read-only", views.ReadOnlyViewSet, basename="read-only")
+router.register("without-patch", views.WithoutPatchViewSet, basename="without-patch")
 
 urlpatterns = router.urls

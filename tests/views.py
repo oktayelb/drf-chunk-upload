@@ -1,6 +1,12 @@
-from rest_framework.permissions import AllowAny, DjangoModelPermissions, IsAdminUser
+from rest_framework.mixins import CreateModelMixin
+from rest_framework.permissions import (
+    AllowAny,
+    BasePermission,
+    DjangoModelPermissions,
+    IsAdminUser,
+)
 from rest_framework.throttling import AnonRateThrottle
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.viewsets import GenericViewSet, ModelViewSet, ReadOnlyModelViewSet
 
 from drf_chunk_upload import ChunkedUploadMixin
 from tests.models import Document
@@ -74,6 +80,33 @@ class ThrottledViewSet(ChunkedUploadMixin, ModelViewSet):
 
 class ThrottledChunksViewSet(ThrottledViewSet):
     chunk_throttle_classes = [ThreeChunksThrottle]
+
+
+class OwnerCanPatch(BasePermission):
+    def has_object_permission(self, request, view, document):
+        return request.method == "PATCH" and document.owner == request.user
+
+
+class OwnerOnlyViewSet(ChunkedUploadMixin, ModelViewSet):
+    queryset = Document.objects.all()
+    serializer_class = DocumentSerializer
+    permission_classes = [OwnerCanPatch]
+
+
+class CreateOnlyViewSet(ChunkedUploadMixin, CreateModelMixin, GenericViewSet):
+    queryset = Document.objects.all()
+    serializer_class = DocumentSerializer
+
+
+class ReadOnlyViewSet(ChunkedUploadMixin, ReadOnlyModelViewSet):
+    queryset = Document.objects.all()
+    serializer_class = DocumentSerializer
+
+
+class WithoutPatchViewSet(ChunkedUploadMixin, ModelViewSet):
+    queryset = Document.objects.all()
+    serializer_class = DocumentSerializer
+    http_method_names = ["get", "post", "put"]
 
 
 class UnlimitedFilenameViewSet(ChunkedUploadMixin, ModelViewSet):

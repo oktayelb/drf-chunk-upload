@@ -7,13 +7,14 @@ class InvalidUploadId(Exception):
     pass
 
 
-def create_upload_id(temp_id, field, filename, size, user):
+def create_upload_id(temp_id, field, filename, size, user, instance_pk=None):
     upload = {
         "temp_id": temp_id,
         "field": field,
         "filename": filename,
         "size": size,
         "user_pk": get_user_pk(user),
+        "instance_pk": instance_pk,
     }
     return signing.dumps(upload, salt=SALT)
 
