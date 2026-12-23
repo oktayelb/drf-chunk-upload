@@ -111,11 +111,8 @@ All settings are optional. They go in your Django settings file.
 |---|---|---|
 | `CHUNK_UPLOAD_TEMP_DIR` | `drf_chunk_upload` in the system temp folder | Folder for unfinished uploads |
 | `CHUNK_UPLOAD_MAX_SIZE` | `None` (no limit) | Largest allowed file, in bytes |
-| `CHUNK_UPLOAD_REQUIRE_SIZE` | `True` | Whether clients must send `size` at start |
 
 In production, use a private temp folder and set a maximum size. If you run several servers, they must share the folder.
-
-Set `CHUNK_UPLOAD_REQUIRE_SIZE = False` only if clients send data of unknown size, such as a live recording. Without `size`, the server cannot tell if a file is incomplete.
 
 For a different maximum per viewset or user, override `get_max_upload_size()`:
 
