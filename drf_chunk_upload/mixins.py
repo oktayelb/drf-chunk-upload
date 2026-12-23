@@ -1,9 +1,9 @@
+from django.conf import settings
 from rest_framework.decorators import action
 from rest_framework.request import clone_request
 
 from drf_chunk_upload.handlers import handle_chunk, handle_complete, handle_start
 from drf_chunk_upload.parsers import OctetStreamParser
-from drf_chunk_upload.upload_settings import get_max_size
 
 CREATE_UPLOAD_ACTIONS = ["start_upload", "upload_chunk", "complete_upload"]
 UPDATE_UPLOAD_ACTIONS = [
@@ -63,7 +63,7 @@ class ChunkedUploadMixin:
         return super().get_throttles()
 
     def get_max_upload_size(self):
-        return get_max_size()
+        return getattr(settings, "CHUNK_UPLOAD_MAX_SIZE", None)
 
     @action(detail=False, methods=["post"], url_path=START_PATH, url_name="upload")
     def start_upload(self, request, *args, **kwargs):

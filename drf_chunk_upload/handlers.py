@@ -2,10 +2,11 @@ import copy
 import io
 
 from rest_framework import serializers, status
-from rest_framework.exceptions import APIException, NotFound
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from drf_chunk_upload import temp_storage
+from drf_chunk_upload.exceptions import LengthRequired
 from drf_chunk_upload.serializers import StartUploadSerializer
 from drf_chunk_upload.upload_id import (
     InvalidUploadId,
@@ -14,25 +15,13 @@ from drf_chunk_upload.upload_id import (
 )
 
 
-class LengthRequired(APIException):
-    status_code = status.HTTP_411_LENGTH_REQUIRED
-    default_detail = "The Content-Length header is required."
-    default_code = "length_required"
-
-
-class UploadInUse(APIException):
-    status_code = status.HTTP_409_CONFLICT
-    default_detail = "Another request is using this upload."
-    default_code = "upload_in_use"
-
-
 def handle_start(view, instance=None):
     request = view.request
     start_serializer = StartUploadSerializer(data=request.data)
     start_serializer.is_valid(raise_exception=True)
     field = start_serializer.validated_data["field"]
     filename = start_serializer.validated_data["filename"]
-    size = start_serializer.validated_data.get("size")
+    size = start_serializer.validated_data["size"]
     serializer = get_target_serializer(view, instance)
     check_upload_field(serializer, field)
     check_filename_length(filename, serializer.fields[field].max_length)
@@ -51,32 +40,13 @@ def handle_start(view, instance=None):
 def handle_chunk(view, upload_id, instance=None):
     request = view.request
     upload = get_upload(request, upload_id, instance)
-    expected_offset = get_upload_offset(request)
-    chunk_size = get_chunk_size(request)
-    chunk = get_chunk_stream(request)
-    size_limit = upload["size"]
-    if size_limit is None:
-        size_limit = view.get_max_upload_size()
-
-    try:
-        new_offset = temp_storage.append_chunk(
-            upload["temp_id"],
-            chunk,
-            expected_offset,
-            chunk_size,
-            size_limit,
-        )
-    except temp_storage.TempFileMissing:
-        raise NotFound()
-    except temp_storage.UploadLocked:
-        raise UploadInUse()
-    except temp_storage.OffsetMismatch as error:
-        return create_offset_conflict_response(str(error), error.current_offset)
-    except temp_storage.ChunkTooLarge:
-        raise serializers.ValidationError(
-            {"detail": "The chunk goes past the allowed file size."}
-        )
-
+    new_offset = temp_storage.append_chunk(
+        upload["temp_id"],
+        get_chunk_stream(request),
+        get_upload_offset(request),
+        get_chunk_size(request),
+        upload["size"],
+    )
     return Response({"offset": new_offset})
 
 
@@ -86,27 +56,18 @@ def handle_complete(view, upload_id, instance=None):
     temp_id = upload["temp_id"]
     field = upload["field"]
 
-    try:
-        with temp_storage.open_assembled_file(
-            temp_id, upload["filename"], upload["size"]
-        ) as assembled_file:
-            data = copy_data_with_file(request.data, field, assembled_file)
-            serializer = get_target_serializer(view, instance, data=data)
-            check_upload_field(serializer, field)
-            serializer.is_valid(raise_exception=True)
-            if instance is None:
-                view.perform_create(serializer)
-            else:
-                view.perform_update(serializer)
-            temp_storage.delete_temp_file(temp_id)
-    except temp_storage.TempFileMissing:
-        raise NotFound()
-    except temp_storage.UploadLocked:
-        raise UploadInUse()
-    except temp_storage.IncompleteUpload as error:
-        return create_offset_conflict_response(
-            "The upload is not complete.", error.current_offset
-        )
+    with temp_storage.open_assembled_file(
+        temp_id, upload["filename"], upload["size"]
+    ) as assembled_file:
+        data = copy_data_with_file(request.data, field, assembled_file)
+        serializer = get_target_serializer(view, instance, data=data)
+        check_upload_field(serializer, field)
+        serializer.is_valid(raise_exception=True)
+        if instance is None:
+            view.perform_create(serializer)
+        else:
+            view.perform_update(serializer)
+        temp_storage.delete_temp_file(temp_id)
 
     if instance is None:
         return Response(
@@ -168,13 +129,6 @@ def get_chunk_size(request):
     return int(header)
 
 
-def create_offset_conflict_response(detail, current_offset):
-    return Response(
-        {"detail": detail, "offset": current_offset},
-        status=status.HTTP_409_CONFLICT,
-    )
-
-
 def get_chunk_stream(request):
     body_is_empty = request.stream is None
     if body_is_empty:
@@ -201,7 +155,7 @@ def check_filename_length(filename, max_length):
 
 
 def check_upload_size(size, max_size):
-    if size is not None and max_size is not None and size > max_size:
+    if max_size is not None and size > max_size:
         raise serializers.ValidationError(
             {"size": [f"The file must have at most {max_size} bytes."]}
         )

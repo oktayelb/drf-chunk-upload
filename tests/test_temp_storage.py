@@ -5,10 +5,11 @@ from pathlib import Path
 
 from django.conf import settings
 from django.test import SimpleTestCase, override_settings
+from rest_framework.exceptions import NotFound
 
 from drf_chunk_upload import temp_storage
+from drf_chunk_upload.exceptions import OffsetConflict, UploadInUse
 from tests.temporary_directories import TemporaryDirectoriesMixin
-
 
 TOTAL_SIZE = 1_000_000
 
@@ -117,10 +118,10 @@ class AppendChunkTests(TemporaryDirectoriesMixin, SimpleTestCase):
 
         for wrong_offset in [0, 4, 6]:
             with self.subTest(wrong_offset=wrong_offset):
-                with self.assertRaises(temp_storage.OffsetMismatch) as caught:
+                with self.assertRaises(OffsetConflict) as caught:
                     self.append(b"wrong", wrong_offset)
 
-                self.assertEqual(caught.exception.current_offset, 5)
+                self.assertEqual(caught.exception.detail["offset"], 5)
                 self.assertEqual(self.read_temp_file(), b"hello")
 
     def test_interrupted_stream_keeps_received_bytes_and_can_resume(self):
@@ -141,7 +142,7 @@ class AppendChunkTests(TemporaryDirectoriesMixin, SimpleTestCase):
 
     def test_locked_upload_is_refused_until_released(self):
         with temp_storage.open_locked(self.temp_id):
-            with self.assertRaises(temp_storage.UploadLocked):
+            with self.assertRaises(UploadInUse):
                 self.append(b"hello", 0)
             self.assertEqual(self.read_temp_file(), b"")
 
@@ -150,7 +151,7 @@ class AppendChunkTests(TemporaryDirectoriesMixin, SimpleTestCase):
     def test_missing_file_is_not_created(self):
         temp_storage.delete_temp_file(self.temp_id)
 
-        with self.assertRaises(FileNotFoundError):
+        with self.assertRaises(NotFound):
             self.append(b"hello", 0)
 
         self.assertFalse(temp_storage.get_temp_path(self.temp_id).exists())
@@ -190,7 +191,7 @@ class AssembledFileTests(TemporaryDirectoriesMixin, SimpleTestCase):
 
     def test_upload_is_locked_while_the_assembled_file_is_open(self):
         with temp_storage.open_assembled_file(self.temp_id, "notes.txt", 11):
-            with self.assertRaises(temp_storage.UploadLocked):
+            with self.assertRaises(UploadInUse):
                 append_bytes(self.temp_id, b"!", 11)
 
     def test_upload_stays_locked_when_the_assembled_file_is_closed_early(self):
@@ -198,13 +199,13 @@ class AssembledFileTests(TemporaryDirectoriesMixin, SimpleTestCase):
             self.temp_id, "notes.txt", 11
         ) as assembled:
             assembled.close()
-            with self.assertRaises(temp_storage.UploadLocked):
+            with self.assertRaises(UploadInUse):
                 append_bytes(self.temp_id, b"!", 11)
 
     def test_missing_file_cannot_be_opened(self):
         temp_storage.delete_temp_file(self.temp_id)
 
-        with self.assertRaises(FileNotFoundError):
+        with self.assertRaises(NotFound):
             with temp_storage.open_assembled_file(self.temp_id, "notes.txt", 11):
                 pass
 

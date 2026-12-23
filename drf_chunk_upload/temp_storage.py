@@ -1,37 +1,19 @@
 import mimetypes
 import os
+import tempfile
 import uuid
 from contextlib import contextmanager
+from pathlib import Path
 
+from django.conf import settings
 from django.core.files import locks
 from django.core.files.uploadedfile import UploadedFile
+from rest_framework.exceptions import NotFound, ValidationError
 
-from drf_chunk_upload.upload_settings import get_temp_directory
+from drf_chunk_upload.exceptions import OffsetConflict, UploadInUse
 
 BLOCK_SIZE = 64 * 1024
 DEFAULT_CONTENT_TYPE = "application/octet-stream"
-
-
-class TempFileMissing(FileNotFoundError):
-    pass
-
-
-class UploadLocked(Exception):
-    pass
-
-
-class OffsetMismatch(Exception):
-    def __init__(self, current_offset):
-        super().__init__(f"The current offset is {current_offset}.")
-        self.current_offset = current_offset
-
-
-class ChunkTooLarge(Exception):
-    pass
-
-
-class IncompleteUpload(OffsetMismatch):
-    pass
 
 
 class AssembledFile(UploadedFile):
@@ -56,6 +38,11 @@ def guess_content_type(filename):
     return content_type
 
 
+def get_temp_directory():
+    default_directory = Path(tempfile.gettempdir()) / "drf_chunk_upload"
+    return Path(getattr(settings, "CHUNK_UPLOAD_TEMP_DIR", default_directory))
+
+
 def get_temp_path(temp_id):
     return get_temp_directory() / temp_id
 
@@ -71,13 +58,17 @@ def get_current_size(temp_id):
     return get_temp_path(temp_id).stat().st_size
 
 
-def append_chunk(temp_id, stream, expected_offset, chunk_size, size_limit):
+def append_chunk(temp_id, stream, expected_offset, chunk_size, total_size):
     with open_locked(temp_id) as temp_file:
         current_offset = temp_file.seek(0, os.SEEK_END)
         if current_offset != expected_offset:
-            raise OffsetMismatch(current_offset)
-        if size_limit is not None and current_offset + chunk_size > size_limit:
-            raise ChunkTooLarge()
+            raise OffsetConflict(
+                f"The current offset is {current_offset}.", current_offset
+            )
+        if current_offset + chunk_size > total_size:
+            raise ValidationError(
+                {"detail": "The chunk goes past the declared file size."}
+            )
 
         block = stream.read(BLOCK_SIZE)
         while block:
@@ -92,8 +83,8 @@ def open_assembled_file(temp_id, filename, total_size):
     path = get_temp_path(temp_id)
     with open_locked(temp_id), path.open("rb") as readable_file:
         current_size = get_current_size(temp_id)
-        if total_size is not None and current_size != total_size:
-            raise IncompleteUpload(current_size)
+        if current_size != total_size:
+            raise OffsetConflict("The upload is not complete.", current_size)
 
         yield AssembledFile(
             file=readable_file,
@@ -112,15 +103,15 @@ def open_locked(temp_id):
     path = get_temp_path(temp_id)
     try:
         temp_file = path.open("r+b")
-    except FileNotFoundError as error:
-        raise TempFileMissing(path) from error
+    except FileNotFoundError:
+        raise NotFound()
 
     with temp_file:
         if not locks.lock(temp_file, locks.LOCK_EX | locks.LOCK_NB):
-            raise UploadLocked()
+            raise UploadInUse()
 
         removed_while_opening = not path.exists()
         if removed_while_opening:
-            raise TempFileMissing(path)
+            raise NotFound()
 
         yield temp_file
