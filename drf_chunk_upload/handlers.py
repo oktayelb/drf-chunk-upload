@@ -2,17 +2,12 @@ import copy
 import io
 
 from rest_framework import serializers, status
-from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from drf_chunk_upload import temp_storage
 from drf_chunk_upload.exceptions import LengthRequired
 from drf_chunk_upload.serializers import StartUploadSerializer
-from drf_chunk_upload.upload_id import (
-    InvalidUploadId,
-    create_upload_id,
-    read_upload_id,
-)
+from drf_chunk_upload.upload_id import create_upload_id, read_upload_id
 
 
 def handle_start(view, instance=None):
@@ -29,7 +24,7 @@ def handle_start(view, instance=None):
 
     temp_id = temp_storage.create_temp_file()
     upload_id = create_upload_id(
-        temp_id, field, filename, size, request.user, get_instance_pk(instance)
+        temp_id, field, filename, size, request.user, instance
     )
     return Response(
         {"upload_id": upload_id, "offset": 0},
@@ -39,7 +34,7 @@ def handle_start(view, instance=None):
 
 def handle_chunk(view, upload_id, instance=None):
     request = view.request
-    upload = get_upload(request, upload_id, instance)
+    upload = read_upload_id(upload_id, request.user, instance)
     new_offset = temp_storage.append_chunk(
         upload["temp_id"],
         get_chunk_stream(request),
@@ -52,7 +47,7 @@ def handle_chunk(view, upload_id, instance=None):
 
 def handle_complete(view, upload_id, instance=None):
     request = view.request
-    upload = get_upload(request, upload_id, instance)
+    upload = read_upload_id(upload_id, request.user, instance)
     temp_id = upload["temp_id"]
     field = upload["field"]
 
@@ -86,26 +81,9 @@ def get_target_serializer(view, instance, **kwargs):
     return view.get_serializer(instance, partial=True, **kwargs)
 
 
-def get_instance_pk(instance):
-    if instance is None:
-        return None
-    return str(instance.pk)
-
-
 def clear_prefetched_objects(instance):
     if getattr(instance, "_prefetched_objects_cache", None):
         instance._prefetched_objects_cache = {}
-
-
-def get_upload(request, upload_id, instance):
-    try:
-        upload = read_upload_id(upload_id, request.user)
-    except InvalidUploadId:
-        raise NotFound()
-
-    if upload["instance_pk"] != get_instance_pk(instance):
-        raise NotFound()
-    return upload
 
 
 def get_upload_offset(request):

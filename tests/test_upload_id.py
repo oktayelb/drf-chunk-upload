@@ -1,12 +1,10 @@
 from django.contrib.auth.models import AnonymousUser, User
 from django.core import signing
 from django.test import SimpleTestCase
+from rest_framework.exceptions import NotFound
 
-from drf_chunk_upload.upload_id import (
-    InvalidUploadId,
-    create_upload_id,
-    read_upload_id,
-)
+from drf_chunk_upload.upload_id import create_upload_id, read_upload_id
+from tests.models import Document
 
 
 class UploadIdTests(SimpleTestCase):
@@ -18,7 +16,7 @@ class UploadIdTests(SimpleTestCase):
         return create_upload_id("abc123", "file", "video.mp4", 5, user)
 
     def assert_invalid(self, upload_id, user):
-        with self.assertRaises(InvalidUploadId):
+        with self.assertRaises(NotFound):
             read_upload_id(upload_id, user)
 
     def test_round_trip(self):
@@ -57,3 +55,17 @@ class UploadIdTests(SimpleTestCase):
 
     def test_logged_in_user_cannot_use_an_anonymous_id(self):
         self.assert_invalid(self.create_for(AnonymousUser()), self.user)
+
+    def test_id_works_only_for_its_own_object(self):
+        document = Document(pk=1)
+        upload_id = create_upload_id(
+            "abc123", "file", "video.mp4", 5, self.user, document
+        )
+
+        upload = read_upload_id(upload_id, self.user, document)
+
+        self.assertEqual(upload["temp_id"], "abc123")
+        for other_instance in [Document(pk=2), None]:
+            with self.subTest(other_instance=other_instance):
+                with self.assertRaises(NotFound):
+                    read_upload_id(upload_id, self.user, other_instance)
